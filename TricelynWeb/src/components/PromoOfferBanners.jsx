@@ -123,9 +123,8 @@ const PromoOfferBanners = () => {
           return (
             <div
               key={slide.id || idx}
-              className={`absolute inset-0 w-full h-full transition-transform duration-700 ease-in-out ${
-                isVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'
-              }`}
+              className={`absolute inset-0 w-full h-full transition-transform duration-700 ease-in-out ${isVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'
+                }`}
               style={{
                 transform: `translateX(${offset * 100}%)`,
                 zIndex: offset === 0 ? 10 : 5,
@@ -177,11 +176,10 @@ const PromoOfferBanners = () => {
               type="button"
               onClick={() => setCurrentIndex(dotIdx)}
               aria-label={`Go to slide ${dotIdx + 1}`}
-              className={`h-1 sm:h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
-                currentIndex === dotIdx
-                  ? 'w-5 sm:w-6 bg-white shadow-xs'
-                  : 'w-1.5 sm:w-2 bg-white/40 hover:bg-white/70'
-              }`}
+              className={`h-1 sm:h-1.5 rounded-full transition-all duration-300 cursor-pointer ${currentIndex === dotIdx
+                ? 'w-5 sm:w-6 bg-white shadow-xs'
+                : 'w-1.5 sm:w-2 bg-white/40 hover:bg-white/70'
+                }`}
             />
           ))}
         </div>
