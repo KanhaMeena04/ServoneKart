@@ -100,9 +100,9 @@ const PromoOfferBanners = () => {
   };
 
   return (
-    <section className="w-full px-3 sm:px-4 lg:px-0">
+    <section className="w-full">
       <div
-        className="relative w-full max-w-[1600px] mx-auto overflow-hidden rounded-xl sm:rounded-2xl bg-[#07162E] shadow-sm group select-none aspect-[1376/768] sm:aspect-[16/9]"
+        className="relative w-full overflow-hidden rounded-xl sm:rounded-2xl bg-[#07162E] shadow-sm group select-none aspect-[2.6/1] sm:aspect-[3.4/1] md:aspect-[4.0/1] lg:aspect-[4.6/1]"
         onMouseEnter={() => setIsPaused(true)}
         onMouseLeave={() => setIsPaused(false)}
         onTouchStart={handleTouchStart}
@@ -154,9 +154,9 @@ const PromoOfferBanners = () => {
           type="button"
           onClick={handlePrev}
           aria-label="Previous Banner"
-          className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black/40 hover:bg-black/70 text-white backdrop-blur-md border border-white/20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300 shadow-md active:scale-95 z-20 cursor-pointer"
+          className="absolute left-2 sm:left-3 top-1/2 -translate-y-1/2 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-black/40 hover:bg-black/70 text-white backdrop-blur-md border border-white/20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300 shadow-md active:scale-95 z-20 cursor-pointer"
         >
-          <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6" />
+          <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
         </button>
 
         {/* Right Arrow Button */}
@@ -164,23 +164,23 @@ const PromoOfferBanners = () => {
           type="button"
           onClick={handleNext}
           aria-label="Next Banner"
-          className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black/40 hover:bg-black/70 text-white backdrop-blur-md border border-white/20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300 shadow-md active:scale-95 z-20 cursor-pointer"
+          className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-black/40 hover:bg-black/70 text-white backdrop-blur-md border border-white/20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300 shadow-md active:scale-95 z-20 cursor-pointer"
         >
-          <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6" />
+          <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" />
         </button>
 
         {/* Indicator Dots */}
-        <div className="absolute bottom-2.5 sm:bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-1.5 sm:gap-2 z-20">
+        <div className="absolute bottom-2 sm:bottom-2.5 left-1/2 -translate-x-1/2 flex items-center gap-1 sm:gap-1.5 z-20">
           {BANNER_SLIDES.map((_, dotIdx) => (
             <button
               key={dotIdx}
               type="button"
               onClick={() => setCurrentIndex(dotIdx)}
               aria-label={`Go to slide ${dotIdx + 1}`}
-              className={`h-1.5 sm:h-2 rounded-full transition-all duration-300 cursor-pointer ${
+              className={`h-1 sm:h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
                 currentIndex === dotIdx
-                  ? 'w-6 sm:w-8 bg-white shadow-sm'
-                  : 'w-2 sm:w-2.5 bg-white/40 hover:bg-white/70'
+                  ? 'w-5 sm:w-6 bg-white shadow-xs'
+                  : 'w-1.5 sm:w-2 bg-white/40 hover:bg-white/70'
               }`}
             />
           ))}
