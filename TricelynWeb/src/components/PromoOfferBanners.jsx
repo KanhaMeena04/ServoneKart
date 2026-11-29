@@ -134,42 +134,16 @@ const PromoOfferBanners = () => {
               <Link
                 to={slide.link}
                 aria-label={slide.title}
-                className="block w-full h-full relative overflow-hidden focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500 bg-[#07162E]"
+                className="block w-full h-full focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500"
               >
-                {/* Background ambient lighting */}
-                <div className="absolute top-0 right-1/4 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
-                <div className="absolute bottom-0 right-0 w-64 h-64 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none" />
-
-                {/* Right Image: High-res produce / items seamlessly blended */}
-                <div className="absolute right-0 top-0 bottom-0 w-[55%] sm:w-[50%] md:w-[48%] pointer-events-none overflow-hidden flex items-center justify-end">
-                  <img
-                    src={slide.image}
-                    alt={slide.title}
-                    className="w-full h-full object-cover object-right transition-transform duration-700 ease-out group-hover:scale-105"
-                    style={{
-                      maskImage: 'linear-gradient(to right, transparent 0%, black 35%, black 100%)',
-                      WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 35%, black 100%)',
-                    }}
-                    loading={idx === 0 ? 'eager' : 'lazy'}
-                    fetchPriority={idx === 0 ? 'high' : 'auto'}
-                    decoding="async"
-                  />
-                </div>
-
-                {/* Left Content: 100% crisp, unclipped text & button fitted into the box */}
-                <div className="relative z-10 w-[65%] sm:w-[58%] md:w-[54%] h-full px-4 py-3 sm:px-7 sm:py-5 md:px-10 md:py-6 flex flex-col justify-center items-start">
-                  <h2 className="text-base sm:text-xl md:text-2xl lg:text-[28px] font-black text-white leading-tight tracking-tight drop-shadow-xs">
-                    {slide.title}
-                  </h2>
-
-                  <p className="mt-1 sm:mt-1.5 text-[11px] sm:text-xs md:text-sm text-sky-200 font-medium line-clamp-1">
-                    {slide.subtitle}
-                  </p>
-
-                  <div className="mt-2.5 sm:mt-3.5 inline-flex items-center gap-1.5 px-3.5 sm:px-5 py-1 sm:py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-[11px] sm:text-xs md:text-sm shadow-md transition-transform active:scale-95">
-                    <span>{slide.buttonText}</span>
-                  </div>
-                </div>
+                <img
+                  src={slide.image}
+                  alt={slide.title}
+                  className="w-full h-full object-cover object-center block"
+                  loading={idx === 0 ? 'eager' : 'lazy'}
+                  fetchPriority={idx === 0 ? 'high' : 'auto'}
+                  decoding="async"
+                />
               </Link>
             </div>
           );
