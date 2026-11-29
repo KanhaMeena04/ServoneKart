@@ -102,7 +102,7 @@ const PromoOfferBanners = () => {
   return (
     <section className="w-full">
       <div
-        className="relative w-full h-[175px] sm:h-[205px] md:h-[230px] lg:h-[250px] overflow-hidden rounded-xl sm:rounded-2xl bg-[#07162E] shadow-sm group select-none border border-blue-950/40"
+        className="relative w-full aspect-[2.6/1] sm:aspect-[3.2/1] md:aspect-[3.6/1] lg:aspect-[4.0/1] max-h-[310px] overflow-hidden rounded-xl sm:rounded-2xl bg-[#07162E] shadow-sm group select-none border border-blue-950/40"
         onMouseEnter={() => setIsPaused(true)}
         onMouseLeave={() => setIsPaused(false)}
         onTouchStart={handleTouchStart}
