@@ -13,41 +13,41 @@ const BANNER_SLIDES = [
     id: 'slide-fresh-groceries',
     title: 'Fresh Groceries, Delivered Fast',
     subtitle: 'Delivery in minutes • Farm Fresh Daily',
+    buttonText: 'Shop Now',
     image: bannerProduce,
     link: '/category/fruits-vegetables',
-    alt: 'Fresh Groceries, Delivered Fast - Shop fruits, vegetables and daily essentials on Tricelyn',
   },
   {
     id: 'slide-dairy-eggs',
     title: 'Pure Dairy & Farm Fresh Eggs',
     subtitle: 'Delivery in minutes • Fresh Daily Morning Speed',
+    buttonText: 'Shop Dairy',
     image: bannerDairy,
     link: '/category/dairy-bread-eggs',
-    alt: 'Pure Dairy and Farm Fresh Eggs - Milk, butter, bread and eggs delivered in minutes',
   },
   {
     id: 'slide-kitchen-staples',
     title: 'Kitchen Staples & Pure Ghee',
     subtitle: 'Delivery in minutes • Premium Rice, Atta & Oils',
+    buttonText: 'Shop Staples',
     image: bannerStaples,
     link: '/category/atta-rice-dal',
-    alt: 'Kitchen Staples and Pure Ghee - Premium basmati rice, organic dals and cooking oils',
   },
   {
     id: 'slide-snacks-drinks',
     title: 'Snacks, Munchies & Cold Drinks',
     subtitle: 'Delivery in minutes • Instant Midnight Cravings',
+    buttonText: 'Grab Munchies',
     image: bannerSnacks,
     link: '/category/snacks-munchies',
-    alt: 'Snacks, Munchies and Cold Drinks - Chips, chocolates, ice creams and beverages',
   },
   {
     id: 'slide-home-cleaning',
     title: 'Home Cleaning & Personal Care',
     subtitle: 'Delivery in minutes • Everyday Savings On Essentials',
+    buttonText: 'Explore Range',
     image: bannerCleaning,
     link: '/category/cleaning-essentials',
-    alt: 'Home Cleaning and Personal Care - Detergents, disinfectants and personal grooming',
   },
 ];
 
@@ -102,14 +102,14 @@ const PromoOfferBanners = () => {
   return (
     <section className="w-full">
       <div
-        className="relative w-full overflow-hidden rounded-xl sm:rounded-2xl bg-[#07162E] shadow-sm group select-none aspect-[2.6/1] sm:aspect-[3.4/1] md:aspect-[4.0/1] lg:aspect-[4.6/1]"
+        className="relative w-full h-[175px] sm:h-[205px] md:h-[230px] lg:h-[250px] overflow-hidden rounded-xl sm:rounded-2xl bg-[#07162E] shadow-sm group select-none border border-blue-950/40"
         onMouseEnter={() => setIsPaused(true)}
         onMouseLeave={() => setIsPaused(false)}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
       >
-        {/* Slides: Perfectly aligned with zero gap */}
+        {/* Slides Container */}
         {BANNER_SLIDES.map((slide, idx) => {
           let offset = idx - currentIndex;
           if (offset > BANNER_SLIDES.length / 2) {
@@ -134,16 +134,42 @@ const PromoOfferBanners = () => {
               <Link
                 to={slide.link}
                 aria-label={slide.title}
-                className="block w-full h-full focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500"
+                className="block w-full h-full relative overflow-hidden focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500 bg-[#07162E]"
               >
-                <img
-                  src={slide.image}
-                  alt={slide.alt}
-                  className="w-full h-full object-cover object-center block"
-                  loading={idx === 0 ? 'eager' : 'lazy'}
-                  fetchPriority={idx === 0 ? 'high' : 'auto'}
-                  decoding="async"
-                />
+                {/* Background ambient lighting */}
+                <div className="absolute top-0 right-1/4 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
+                <div className="absolute bottom-0 right-0 w-64 h-64 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none" />
+
+                {/* Right Image: High-res produce / items seamlessly blended */}
+                <div className="absolute right-0 top-0 bottom-0 w-[55%] sm:w-[50%] md:w-[48%] pointer-events-none overflow-hidden flex items-center justify-end">
+                  <img
+                    src={slide.image}
+                    alt={slide.title}
+                    className="w-full h-full object-cover object-right transition-transform duration-700 ease-out group-hover:scale-105"
+                    style={{
+                      maskImage: 'linear-gradient(to right, transparent 0%, black 35%, black 100%)',
+                      WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 35%, black 100%)',
+                    }}
+                    loading={idx === 0 ? 'eager' : 'lazy'}
+                    fetchPriority={idx === 0 ? 'high' : 'auto'}
+                    decoding="async"
+                  />
+                </div>
+
+                {/* Left Content: 100% crisp, unclipped text & button fitted into the box */}
+                <div className="relative z-10 w-[65%] sm:w-[58%] md:w-[54%] h-full px-4 py-3 sm:px-7 sm:py-5 md:px-10 md:py-6 flex flex-col justify-center items-start">
+                  <h2 className="text-base sm:text-xl md:text-2xl lg:text-[28px] font-black text-white leading-tight tracking-tight drop-shadow-xs">
+                    {slide.title}
+                  </h2>
+
+                  <p className="mt-1 sm:mt-1.5 text-[11px] sm:text-xs md:text-sm text-sky-200 font-medium line-clamp-1">
+                    {slide.subtitle}
+                  </p>
+
+                  <div className="mt-2.5 sm:mt-3.5 inline-flex items-center gap-1.5 px-3.5 sm:px-5 py-1 sm:py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-[11px] sm:text-xs md:text-sm shadow-md transition-transform active:scale-95">
+                    <span>{slide.buttonText}</span>
+                  </div>
+                </div>
               </Link>
             </div>
           );
