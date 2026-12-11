@@ -5,7 +5,7 @@ import {
 } from '@mui/material';
 import { Search, X, RefreshCw, ChevronLeft, ChevronRight, UserCheck, ShieldAlert, Wallet, ExternalLink } from 'lucide-react';
 import PageHeader from '../../components/PageHeader';
-import { useUsers, useAddMoneyToWallet, useCODBlockUnblock } from '../../api/user.js';
+import { useUsers, useAddMoneyToWallet, useCODBlockUnblock, useUserAccountBlock } from '../../api/user.js';
 import { useNavigate } from 'react-router-dom';
 import TopupPopup from '../components/TopupPopup';
 
@@ -39,6 +39,30 @@ const UserManagement = () => {
 
   const { addMoneyToWallet } = useAddMoneyToWallet();
   const { toggleCodBlock } = useCODBlockUnblock();
+  const { toggleUserBlock } = useUserAccountBlock();
+  const [blockLoadingId, setBlockLoadingId] = useState(null);
+
+  const handleToggleUserBlock = async (user) => {
+    const willBlock = !user.isBlocked;
+    setBlockLoadingId(user._id);
+    try {
+      await toggleUserBlock(user._id, willBlock);
+      setActionMessage({
+        type: 'success',
+        text: `Account ${willBlock ? 'Blocked' : 'Unblocked'} for ${user.firstName || user.name || 'User'}`
+      });
+      setTimeout(() => setActionMessage(null), 3500);
+      refetch();
+    } catch (err) {
+      setActionMessage({
+        type: 'error',
+        text: err?.message || 'Failed to update account status'
+      });
+      setTimeout(() => setActionMessage(null), 4000);
+    } finally {
+      setBlockLoadingId(null);
+    }
+  };
 
   const formatDateTime = (rawDate) => {
     if (!rawDate) return 'N/A';
@@ -418,6 +442,27 @@ const UserManagement = () => {
                           }}
                         >
                           View User
+                        </Button>
+
+                        {/* Block/Unblock Account */}
+                        <Button
+                          onClick={() => handleToggleUserBlock(user)}
+                          disabled={blockLoadingId === user._id}
+                          variant="outlined"
+                          size="small"
+                          sx={{
+                            color: user.isBlocked ? '#059669' : '#dc2626',
+                            borderColor: user.isBlocked ? '#a7f3d0' : '#fecaca',
+                            backgroundColor: user.isBlocked ? '#ecfdf5' : '#fef2f2',
+                            fontSize: '11px',
+                            fontWeight: 600,
+                            px: 1.2,
+                            py: 0.4,
+                            textTransform: 'none',
+                            borderRadius: '8px',
+                          }}
+                        >
+                          {blockLoadingId === user._id ? '...' : user.isBlocked ? 'Unblock' : 'Block'}
                         </Button>
                       </div>
                     </TableCell>

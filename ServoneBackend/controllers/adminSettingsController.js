@@ -61,6 +61,7 @@ const toPublicPayload = (settings) => {
     enableFoodDelivery: modeFlags.enableFoodDelivery,
     enableGroceryDelivery: modeFlags.enableGroceryDelivery,
     showHeroBanner: settings?.showHeroBanner === true,
+    showPromoBanner: settings?.showPromoBanner !== false,
     verticalPriority: modeFlags.verticalPriority,
     metaTitle: settings?.metaTitle || 'Tricelyn - Instant Grocery & Hyperlocal Delivery',
     metaDescription: settings?.metaDescription || '',
@@ -71,6 +72,38 @@ const toPublicPayload = (settings) => {
     siteContact: settings?.siteContact || settings?.contactPhone || '',
     termsUrl: settings?.termsUrl || '',
     privacyUrl: settings?.privacyUrl || '',
+    monthlyGmvTarget: Number(settings?.monthlyGmvTarget || 500000),
+    paymentGatewayConfig: settings?.paymentGatewayConfig || {
+      razorpayEnabled: true,
+      razorpayMode: 'test',
+      razorpayKeyId: '',
+      codEnabled: true,
+      walletEnabled: true,
+      upiEnabled: true,
+    },
+    emailConfig: settings?.emailConfig || {
+      enabled: true,
+      smtpHost: '',
+      smtpPort: 587,
+      senderName: 'Tricelyn',
+      senderEmail: 'noreply@tricelyn.com',
+      notifyOnOrderPlaced: true,
+      notifyOnRefund: true,
+    },
+    taxSettingsConfig: settings?.taxSettingsConfig || {
+      gstEnabled: true,
+      defaultGstPercent: 5,
+      packagingGstPercent: 5,
+      deliveryGstPercent: 18,
+      pricesIncludeTax: true,
+    },
+    layoutConfig: settings?.layoutConfig || {
+      primaryColor: '#0145F2',
+      accentColor: '#248C70',
+      showStoreRatings: true,
+      showDeliveryEta: true,
+      cardsPerRowDesktop: 4,
+    },
     menuColors: settings?.menuColors || '#0F62FE',
     highlightColors: settings?.highlightColors || '#248C70',
     orderPrefix: settings?.orderPrefix || 'TRC',
@@ -223,6 +256,10 @@ exports.updateAdminSettings = async (req, res) => {
 
     if (body.showHeroBanner !== undefined) {
       body.showHeroBanner = body.showHeroBanner === true || body.showHeroBanner === 'true' || body.showHeroBanner === 'Yes';
+    }
+
+    if (body.showPromoBanner !== undefined) {
+      body.showPromoBanner = body.showPromoBanner === true || body.showPromoBanner === 'true' || body.showPromoBanner === 'Yes';
     }
 
     if (body.codEnable !== undefined && body.isCodEnabled === undefined) {

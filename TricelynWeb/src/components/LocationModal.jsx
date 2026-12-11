@@ -27,7 +27,7 @@ const LocationModal = () => {
           const loc = {
             id: 'current-gps',
             name: 'Current Location (GPS)',
-            locality: `Lat: ${pos.coords.latitude.toFixed(4)}, Lng: ${pos.coords.longitude.toFixed(4)} (Indore)`,
+            locality: `Lat: ${pos.coords.latitude.toFixed(4)}, Lng: ${pos.coords.longitude.toFixed(4)}`,
             eta: 'In minutes',
             serviceable: true,
             lat: pos.coords.latitude,
@@ -37,13 +37,16 @@ const LocationModal = () => {
           setIsLocationModalOpen(false);
         },
         () => {
-          // Default to Vijay Nagar if permission denied
-          setLocation(INDORE_HUBS[0]);
+          if (currentHubs.length > 0) {
+            setLocation(currentHubs[0]);
+          }
           setIsLocationModalOpen(false);
         }
       );
     } else {
-      setLocation(INDORE_HUBS[0]);
+      if (currentHubs.length > 0) {
+        setLocation(currentHubs[0]);
+      }
       setIsLocationModalOpen(false);
     }
   };
@@ -77,7 +80,7 @@ const LocationModal = () => {
             </div>
             <div className="text-left flex-1">
               <p className="text-xs font-bold text-brand-700">Detect My Current Location</p>
-              <p className="text-[11px] text-gray-500 font-normal">Using device GPS in Indore</p>
+              <p className="text-[11px] text-gray-500 font-normal">Using device GPS for nearby service areas</p>
             </div>
           </button>
 
@@ -88,15 +91,15 @@ const LocationModal = () => {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search Indore locality or area (e.g. Vijay Nagar, Palasia)..."
+              placeholder="Search city, locality or area..."
               className="w-full pl-10 pr-4 py-2.5 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
             />
           </div>
 
-          {/* Indore Hubs List */}
+          {/* Active Hubs List */}
           <div>
             <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">
-              Popular Indore Hubs (Delivery in minutes)
+              Active Service Areas (Delivery in minutes)
             </p>
             <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
               {filteredHubs.map((hub) => {
@@ -135,7 +138,7 @@ const LocationModal = () => {
 
         {/* Modal Footer */}
         <div className="px-6 py-3 bg-gray-50 border-t border-gray-100 text-[11px] text-gray-500 text-center">
-          Delivering fresh groceries across Indore, Madhya Pradesh.
+          Delivering fresh groceries across active service cities.
         </div>
       </div>
     </div>

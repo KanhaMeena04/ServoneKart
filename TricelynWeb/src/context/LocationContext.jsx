@@ -1,56 +1,80 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import api from '../services/api';
+import socketService from '../services/socket';
 
 const LocationContext = createContext();
 
-export const DEFAULT_INDORE_HUBS = [
-  { id: 'ind-vn', name: 'Vijay Nagar', locality: 'Scheme 54 & 78, Indore', eta: '10-12 mins', serviceable: true, lat: 22.7533, lng: 75.8937 },
-  { id: 'ind-pal', name: 'New Palasia', locality: 'Near 56 Dukan, Indore', eta: '12-15 mins', serviceable: true, lat: 22.7244, lng: 75.8839 },
-  { id: 'ind-raj', name: 'Rajwada / Old City', locality: 'Sarafa & Rajwada, Indore', eta: '15-18 mins', serviceable: true, lat: 22.7196, lng: 75.8577 },
-  { id: 'ind-bhw', name: 'Bhanwarkuan', locality: 'Near Holkar College / IT Park, Indore', eta: '12-15 mins', serviceable: true, lat: 22.6926, lng: 75.8676 },
-  { id: 'ind-sc', name: 'Super Corridor', locality: 'TCS / Infosys Square, Indore', eta: '18-20 mins', serviceable: true, lat: 22.7842, lng: 75.8239 },
-  { id: 'ind-ann', name: 'Annapurna', locality: 'Usha Nagar & Annapurna Road, Indore', eta: '15 mins', serviceable: true, lat: 22.6998, lng: 75.8398 },
-];
-
 export const LocationProvider = ({ children }) => {
-  const [hubs, setHubs] = useState(DEFAULT_INDORE_HUBS);
+  const [hubs, setHubs] = useState([]);
   const [selectedLocation, setSelectedLocation] = useState(() => {
     try {
       const saved = localStorage.getItem('tricelyn_delivery_location');
-      return saved ? JSON.parse(saved) : DEFAULT_INDORE_HUBS[0];
+      return saved ? JSON.parse(saved) : { id: 'default', name: 'Select Location', locality: 'Delhi NCR / Noida', eta: 'In minutes', serviceable: true };
     } catch (e) {
-      return DEFAULT_INDORE_HUBS[0];
+      return { id: 'default', name: 'Select Location', locality: 'Delhi NCR / Noida', eta: 'In minutes', serviceable: true };
     }
   });
 
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
   const [userAddresses, setUserAddresses] = useState([]);
 
-  // Fetch dynamic zones created in Master Admin Panel
-  useEffect(() => {
-    const fetchAdminZones = async () => {
-      try {
-        const res = await api.get('/zones');
-        const zonesList = res.data?.zones || res.data?.data || (Array.isArray(res.data) ? res.data : []);
-        if (zonesList.length > 0) {
-          const dynamicHubs = zonesList.map((z, idx) => ({
-            id: z._id || `zone-${idx}`,
-            name: z.name || z.zoneName || 'Indore Zone',
-            locality: z.description || z.city?.name || 'Indore, Madhya Pradesh',
-            eta: z.deliveryTime || 'In minutes',
-            serviceable: z.isActive !== false,
-            lat: z.location?.coordinates ? z.location.coordinates[1] : 22.7533,
-            lng: z.location?.coordinates ? z.location.coordinates[0] : 75.8937,
-          }));
-          setHubs(dynamicHubs);
-        }
-      } catch (err) {
-        console.warn('Could not load dynamic admin zones, using standard hubs:', err.message);
+  // Fetch active Service Areas & Zones configured in Admin Panel / Backend DB
+  const fetchActiveHubs = useCallback(async () => {
+    try {
+      const res = await api.get('/service-areas/active');
+      const areas = res.data?.areas || [];
+      if (areas.length > 0) {
+        const dynamicHubs = areas.map((a, idx) => ({
+          id: a._id || `sa-${idx}`,
+          name: a.zone || a.city || 'Service Area',
+          locality: [a.city, a.pincode].filter(Boolean).join(' - '),
+          city: a.city || '',
+          eta: '10-15 mins',
+          serviceable: a.isServiceActive !== false,
+          lat: a.coordinates?.lat || 28.6139,
+          lng: a.coordinates?.lng || 77.2090,
+        }));
+        setHubs(dynamicHubs);
+        setSelectedLocation((prev) => {
+          if (!prev || prev.id === 'default' || prev.name === 'Select Location') {
+            return dynamicHubs[0];
+          }
+          return prev;
+        });
+        return;
       }
-    };
-
-    fetchAdminZones();
+      const zRes = await api.get('/zones');
+      const zonesList = zRes.data?.zones || zRes.data?.data || (Array.isArray(zRes.data) ? zRes.data : []);
+      if (zonesList.length > 0) {
+        const dynamicHubs = zonesList.map((z, idx) => ({
+          id: z._id || `zone-${idx}`,
+          name: z.name || z.zone || 'Service Zone',
+          locality: [z.city, z.pincode].filter(Boolean).join(' - '),
+          city: z.city || '',
+          eta: z.deliveryTime || 'In minutes',
+          serviceable: z.isActive !== false && z.isServiceActive !== false,
+          lat: z.coordinates?.lat || z.location?.coordinates?.[1] || 28.6139,
+          lng: z.coordinates?.lng || z.location?.coordinates?.[0] || 77.2090,
+        }));
+        setHubs(dynamicHubs);
+        setSelectedLocation((prev) => (!prev || prev.id === 'default' || prev.name === 'Select Location' ? dynamicHubs[0] : prev));
+      } else {
+        setHubs([]);
+      }
+    } catch (err) {
+      console.warn('Could not load dynamic service areas:', err.message);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchActiveHubs();
+    const unsub = socketService.onServiceAreasUpdate(() => {
+      fetchActiveHubs();
+    });
+    return () => {
+      if (typeof unsub === 'function') unsub();
+    };
+  }, [fetchActiveHubs]);
 
   const setLocation = (hubOrAddress) => {
     setSelectedLocation(hubOrAddress);

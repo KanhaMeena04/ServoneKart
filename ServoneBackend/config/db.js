@@ -43,6 +43,8 @@ const connectDB = async () => {
     await ensureAdminUser();
     await reconcileUserAndRiderNames();
     await reconcileOrderCustomerAndRestaurantNames();
+    const { ensureNcrNoidaServiceAreas } = require('../utils/seedServiceAreas');
+    await ensureNcrNoidaServiceAreas();
 
     return conn;
   } catch (error) {

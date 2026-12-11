@@ -83,6 +83,23 @@ const categorySchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    isRestricted: {
+      type: Boolean,
+      default: false,
+    },
+    restrictionType: {
+      type: String,
+      enum: ["none", "age_18_plus", "age_21_plus", "prescription_required", "regulated", "prohibited"],
+      default: "none",
+    },
+    restrictionNote: {
+      type: String,
+      default: "",
+    },
+    requiresDocumentVerification: {
+      type: Boolean,
+      default: false,
+    },
     source: {
       type: String,
       enum: ["admin", "restaurant"],

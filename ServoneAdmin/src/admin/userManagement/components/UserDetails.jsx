@@ -6,7 +6,8 @@ import { useUserDetails } from '../../api/user';
 import SideNav from './SideNav';
 
 const UserDetail = () => {
-  const { userId } = useParams(); // ✅ source of truth
+  const { id, userId: routeUserId } = useParams();
+  const userId = routeUserId || id;
 
   const { data, loading, error } = useUserDetails(userId);
 
@@ -14,11 +15,11 @@ const UserDetail = () => {
   if (error) return <div className="p-4 text-red-500">{error}</div>;
 
   const userData = data || {
-    name: "Latrach Alaeddine",
-    email: "**********",
-    mobile: "**********",
-    walletBalance: "0",
-    createdAt: "December 27th 2025, 7:20:21 am",
+    name: "N/A",
+    email: "N/A",
+    mobile: "N/A",
+    walletBalance: 0,
+    createdAt: null,
   };
 
   return (

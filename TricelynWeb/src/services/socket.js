@@ -76,6 +76,26 @@ class SocketService {
     };
   }
 
+  onBannersUpdate(callback) {
+    if (!this.socket) this.connect();
+    this.socket.on('bannersUpdated', callback);
+    return () => {
+      if (this.socket) {
+        this.socket.off('bannersUpdated', callback);
+      }
+    };
+  }
+
+  onServiceAreasUpdate(callback) {
+    if (!this.socket) this.connect();
+    this.socket.on('serviceAreasUpdated', callback);
+    return () => {
+      if (this.socket) {
+        this.socket.off('serviceAreasUpdated', callback);
+      }
+    };
+  }
+
   disconnect() {
     if (this.socket) {
       this.socket.disconnect();

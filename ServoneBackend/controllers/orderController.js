@@ -657,6 +657,9 @@ exports.placeOrder = async (req, res) => {
       appliedCommissionRate: bill.appliedCommissionRate || 20,
       appliedPricingSource: bill.sources || {},
       deliveryDistanceKm: bill.deliveryDistance || 0,
+      specialInstructions: (req.body.specialInstructions || req.body.notes || req.body.deliveryNotes || req.body.cookingInstructions || req.body.instructions || "").toString().trim(),
+      notes: (req.body.notes || req.body.specialInstructions || req.body.deliveryNotes || "").toString().trim(),
+      deliveryNotes: (req.body.deliveryNotes || req.body.specialInstructions || req.body.notes || "").toString().trim(),
       deliveryAddress: {
         addressLine: deliveryAddress.addressLine,
         coordinates: deliveryAddress.location.coordinates,
@@ -1365,7 +1368,7 @@ exports.getOrderDetails = async (req, res) => {
     if (req.user.role === "restaurant_owner") {
       return exports.getOrderDetailsRestaurant(req, res);
     }
-    if (req.user.role === "rider") {
+    if (req.user.role === "rider" || req.user.role === "driver") {
       return exports.getOrderDetailsRider(req, res);
     }
     return sendError(res, 403, "Unknown role");
@@ -2030,6 +2033,23 @@ exports.updateOrderStatus = async (req, res) => {
       logRestaurantAction(order._id, order.restaurant, "accepted");
     }
     const isAdmin = req.user?.role === "admin";
+    const isRiderActor = req.user?.role === "rider" || req.user?.role === "driver";
+    if (status === "delivered" && isRiderActor && order.deliveryOtp) {
+      const providedOtp = (req.body.otp || req.body.deliveryOtp || "").toString().trim();
+      if (!providedOtp) {
+        return res.status(400).json({ message: "Delivery OTP is required to complete delivery" });
+      }
+      if (order.deliveryOtpExpiresAt && new Date() > order.deliveryOtpExpiresAt) {
+        return res.status(400).json({ message: "Delivery OTP expired. Request new one.", code: "OTP_EXPIRED" });
+      }
+      if (String(order.deliveryOtp).trim() !== providedOtp) {
+        return res.status(400).json({ message: "Invalid Delivery OTP" });
+      }
+      order.deliveryOtpVerifiedAt = new Date();
+      if (req.body.proofImage && typeof req.body.proofImage === 'string') {
+        order.deliveryProofImage = req.body.proofImage;
+      }
+    }
     const validation = validateOrderState(order.status, status, isAdmin);
     if (!validation.valid) {
       if (validation.isAlreadyAdvanced) {
@@ -4314,8 +4334,13 @@ exports.prepareOrderVendor = async (req, res) => {
       : { $or: [{ orderId: orderId }, { orderNumber: orderId }] };
     const order = await Order.findOne(orderFilter);
     if (!order) return res.status(404).json({ message: "Order not found" });
+    const { prepTime, bufferTime, bufferReason, prepNote } = req.body || {};
+    if (prepTime !== undefined) order.prepTimeMinutes = Number(prepTime) || order.prepTimeMinutes;
+    if (bufferTime !== undefined) order.prepBufferMinutes = Number(bufferTime) || 0;
+    if (bufferReason) order.prepBufferReason = String(bufferReason);
+    if (prepNote && String(prepNote).trim()) order.kitchenNote = String(prepNote).trim();
     order.status = "preparing";
-    order.timeline.push({ status: "preparing", timestamp: new Date() });
+    order.timeline.push({ status: "preparing", timestamp: new Date(), note: prepNote || undefined });
     await order.save();
 
     const enriched = enrichOrderWithUnifiedPricing(order.toObject());

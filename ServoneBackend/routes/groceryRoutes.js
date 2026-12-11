@@ -188,9 +188,11 @@ router.get('/banners', async (req, res) => {
       adminSettings = await AdminSetting.getSettings();
     } catch (_) {}
     const showHeroBanner = adminSettings?.showHeroBanner === true;
+    const showPromoBanner = adminSettings?.showPromoBanner !== false;
 
     let heroSlides = showHeroBanner ? [...DEFAULT_HERO_SLIDES] : [];
     let offerBanners = [...DEFAULT_OFFER_CARDS];
+    let promoBanners = [];
 
     if (mongoose.connection.readyState === 1) {
       try {
@@ -200,8 +202,27 @@ router.get('/banners', async (req, res) => {
           .lean();
 
         if (dbBanners && dbBanners.length > 0) {
-          const dbHero = dbBanners.filter(b => b.placement === 'hero' || (!b.placement && b.type !== 'offer_card'));
+          const dbPromo = dbBanners.filter(b => b.placement === 'promo' || b.type === 'promo');
+          const dbHero = dbBanners.filter(b => b.placement === 'hero' || (!b.placement && b.type !== 'offer_card' && b.type !== 'promo'));
           const dbOffer = dbBanners.filter(b => b.placement === 'offer_card' || b.type === 'offer_card');
+
+          if (dbPromo.length > 0) {
+            promoBanners = dbPromo.map((b, idx) => ({
+              id: b._id?.toString() || `db-promo-${idx}`,
+              title: b.title || 'Promo Banner',
+              subtitle: b.subtitle || '',
+              badge: b.badge || '',
+              buttonText: b.buttonText || 'Shop Now',
+              link: b.link || (b.targetId ? `/category/${b.targetId}` : '/categories'),
+              bgGradient: b.bgGradient || '',
+              image: b.image,
+              alt: b.title || 'Promo Banner',
+              showTextOverlay: b.showTextOverlay === true,
+              city: b.city || 'all',
+              cityName: b.cityName || '',
+              position: b.position ?? idx + 1,
+            }));
+          }
 
           if (dbHero.length > 0) {
             heroSlides = dbHero.map((b, idx) => ({
@@ -241,7 +262,9 @@ router.get('/banners', async (req, res) => {
     return res.status(200).json({
       success: true,
       showHeroBanner,
+      showPromoBanner,
       heroSlides: showHeroBanner ? heroSlides : [],
+      promoBanners: showPromoBanner ? promoBanners : [],
       offerBanners,
       hero: {
         ...HERO_BANNERS.hero,
@@ -251,13 +274,15 @@ router.get('/banners', async (req, res) => {
       },
       topBanner: firstHero,
       subBanners: offerBanners,
-      banners: [...heroSlides, ...offerBanners],
-      data: [...heroSlides, ...offerBanners]
+      banners: [...heroSlides, ...promoBanners, ...offerBanners],
+      data: [...heroSlides, ...promoBanners, ...offerBanners]
     });
   } catch (error) {
     return res.status(200).json({
       success: true,
+      showPromoBanner: true,
       heroSlides: DEFAULT_HERO_SLIDES,
+      promoBanners: [],
       offerBanners: DEFAULT_OFFER_CARDS,
       hero: HERO_BANNERS.hero,
       banners: [...DEFAULT_HERO_SLIDES, ...DEFAULT_OFFER_CARDS]
@@ -1611,7 +1636,7 @@ router.get('/inventory', async (req, res) => {
  * PUT /api/grocery/inventory/:id
  * Update single product stock, threshold, and inStock status
  */
-router.put('/inventory/:id', async (req, res) => {
+router.put('/inventory/:id', protect, async (req, res) => {
   try {
     const { id } = req.params;
     const { stockQuantity, lowStockThreshold, inStock, sellingPrice, mrp } = req.body;
@@ -1703,7 +1728,7 @@ router.put('/inventory/:id', async (req, res) => {
  * POST /api/grocery/inventory/bulk-update
  * Batch update stock levels
  */
-router.post('/inventory/bulk-update', async (req, res) => {
+router.post('/inventory/bulk-update', protect, async (req, res) => {
   try {
     const { updates } = req.body; // Array of { id, stockQuantity, inStock }
     if (!Array.isArray(updates) || updates.length === 0) {

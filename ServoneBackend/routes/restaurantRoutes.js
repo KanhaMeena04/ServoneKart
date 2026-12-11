@@ -140,6 +140,38 @@ router.get('/promocode', protect, restaurantOwner, getOwnerPromocodes);
 router.get('/promocode/:id', protect, restaurantOwner, getOwnerPromocodeById);
 router.put('/promocode/:id', protect, restaurantOwner, upload.single('image'), updateOwnerPromocode);
 router.delete('/promocode/:id', protect, restaurantOwner, deleteOwnerPromocode);
+router.post('/:id/offers', protect, restaurantOwner, async (req, res) => {
+  try {
+    const Promocode = require('../models/Promocode');
+    const { title, code, discountPercent, discountValue, offerType, maxDiscount, minOrder, description } = req.body || {};
+    if (!title || !code) {
+      return res.status(400).json({ success: false, message: 'Offer title and code are required' });
+    }
+    const existing = await Promocode.findOne({ code: String(code).trim().toUpperCase() });
+    if (existing) {
+      return res.status(400).json({ success: false, message: 'Promo code already exists' });
+    }
+    const promo = await Promocode.create({
+      title: String(title).trim(),
+      description: String(description || `${title} store offer`).trim(),
+      code: String(code).trim().toUpperCase(),
+      restaurant: req.params.id,
+      offerType: offerType || 'percent',
+      discountValue: Number(discountPercent ?? discountValue ?? 10) || 10,
+      maxDiscountAmount: Number(maxDiscount || 100),
+      minOrderValue: Number(minOrder || 0),
+      fundingSource: 'RESTAURANT',
+      restaurantSharePercent: 100,
+      adminSharePercent: 0,
+      availableFrom: new Date(),
+      expiryDate: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000),
+      status: 'active',
+    });
+    return res.status(201).json({ success: true, message: 'Store offer created', data: promo });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
 router.post('/admin/create', protect, admin, upload.fields([
   { name: 'image', maxCount: 1 },
   { name: 'bannerImage', maxCount: 1 },
@@ -166,16 +198,16 @@ router.put('/admin/:id/documents', protect, admin, upload.fields([
   { name: 'tradeLicenseImage', maxCount: 1 },
   { name: 'vatImage', maxCount: 1 }
 ]), updateDocuments);
-router.put('/admin/approve/:id', approveRestaurant);
-router.put('/admin/reject/:id', rejectRestaurant);
-router.put('/admin/:id/set-pin', adminSetVendorPin);
-router.get('/admin/list', getAllRestaurantsForAdmin);
-router.get('/admin/all', getAllRestaurantsForAdmin);
-router.get('/admin/approvedlist', getAllApprovedRestaurantsForAdmin);
-router.get('/admin/listName', getAllRestaurantsNameForAdmin);
-router.get('/admin/list/active', getActiveRestaurantsForAdmin);
-router.put('/admin/verify/:id', verifyRestaurantDocuments);
-router.get('/admin/:id', getRestaurantByIdAdmin);
+router.put('/admin/approve/:id', protect, admin, approveRestaurant);
+router.put('/admin/reject/:id', protect, admin, rejectRestaurant);
+router.put('/admin/:id/set-pin', protect, admin, adminSetVendorPin);
+router.get('/admin/list', protect, admin, getAllRestaurantsForAdmin);
+router.get('/admin/all', protect, admin, getAllRestaurantsForAdmin);
+router.get('/admin/approvedlist', protect, admin, getAllApprovedRestaurantsForAdmin);
+router.get('/admin/listName', protect, admin, getAllRestaurantsNameForAdmin);
+router.get('/admin/list/active', protect, admin, getActiveRestaurantsForAdmin);
+router.put('/admin/verify/:id', protect, admin, verifyRestaurantDocuments);
+router.get('/admin/:id', protect, admin, getRestaurantByIdAdmin);
 router.get('/details/:id', getRestaurantById);
 router.get('/:id', getRestaurantById);
 router.post('/:id/favorite', protect, toggleFavorite);

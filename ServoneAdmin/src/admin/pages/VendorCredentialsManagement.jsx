@@ -251,7 +251,7 @@ _Please keep your credentials confidential. Issued by Tricelyn Super Admin._`;
           </Button>
           <Button
             variant="contained"
-            onClick={() => navigate('/add-restaurant')}
+            onClick={() => navigate('/add-restaurants')}
             sx={{ backgroundColor: '#0145F2', '&:hover': { backgroundColor: '#0047d4' } }}
             className="capitalize rounded-xl text-xs py-2 px-4 shadow-sm font-bold text-white"
           >

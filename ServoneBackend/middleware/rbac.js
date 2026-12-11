@@ -27,8 +27,8 @@ const checkPermission = (requiredPermission, vertical = null) => {
       let userPermissions = req.user.permissions || [];
       let allowedVerticals = req.user.allowedVerticals || ['all'];
 
-      if (req.user.staffId || req.user.roleId) {
-        const staff = await Staff.findOne({ userId: req.user._id, status: 'active' }).populate('role');
+      if (req.user.staffId || req.user.roleId || req.user.role === 'staff' || req.user.role === 'manager') {
+        const staff = await Staff.findOne({ user: req.user._id, status: 'active' }).populate('role');
         if (staff && staff.role) {
           userPermissions = [...new Set([...userPermissions, ...(staff.role.permissions || [])])];
           if (staff.role.allowedVerticals) {

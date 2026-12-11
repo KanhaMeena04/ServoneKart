@@ -1054,7 +1054,7 @@
 
 
 
-import React from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 
 import {
@@ -1073,11 +1073,56 @@ import {
   trendingSearches,
   popularSearches,
   footerCategories,
-  footerCities,
 } from '../data/footerSeoData';
+import { locationService } from '../services/api';
+import socketService from '../services/socket';
 
 
 const Footer = () => {
+  const [dynamicCities, setDynamicCities] = useState([]);
+
+  const loadServiceCities = useCallback(async () => {
+    try {
+      const [saRes, cityRes] = await Promise.allSettled([
+        locationService.getActiveServiceAreas(),
+        locationService.getCities(),
+      ]);
+
+      const citySet = new Map();
+      const saList = saRes.status === 'fulfilled' ? (saRes.value?.data?.areas || []) : [];
+      for (const a of saList) {
+        const name = (a?.city || '').trim();
+        if (name && !citySet.has(name.toLowerCase())) {
+          citySet.set(name.toLowerCase(), name);
+        }
+      }
+
+      const cityList = cityRes.status === 'fulfilled'
+        ? (Array.isArray(cityRes.value?.data) ? cityRes.value.data : (cityRes.value?.data?.cities || []))
+        : [];
+      for (const c of cityList) {
+        const name = (c?.name || '').trim();
+        const isAvail = c?.isServiceAvailable !== false && c?.isActive !== false;
+        if (name && isAvail && !citySet.has(name.toLowerCase())) {
+          citySet.set(name.toLowerCase(), name);
+        }
+      }
+
+      setDynamicCities(Array.from(citySet.values()));
+    } catch (_) {
+      setDynamicCities([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadServiceCities();
+    const unsub = socketService.onServiceAreasUpdate(() => {
+      loadServiceCities();
+    });
+    return () => {
+      if (typeof unsub === 'function') unsub();
+    };
+  }, [loadServiceCities]);
 
   const categories = [...CATEGORIES].sort(
     (a, b) => (a.position || 0) - (b.position || 0)
@@ -1143,37 +1188,36 @@ const Footer = () => {
   };
 
 
-  // CITIES COMPONENT
+  // CITIES COMPONENT (Dynamic from Admin Service Areas / Backend DB)
 
-  const renderCities = () => (
+  const renderCities = () => {
+    if (dynamicCities.length === 0) {
+      return (
+        <p className="text-xs text-gray-400">
+          Active service cities managed from Admin will appear here.
+        </p>
+      );
+    }
 
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
-
-      {footerCities.map((city, index) => (
-
-        <React.Fragment key={city}>
-
-          <Link
-            to={`/stores?city=${encodeURIComponent(city)}`}
-            onClick={handleScrollTop}
-            className="text-xs sm:text-[13px] text-gray-400 hover:text-blue-400 transition-colors duration-200"
-          >
-            {city}
-          </Link>
-
-          {index !== footerCities.length - 1 && (
-            <span className="text-gray-600 text-xs">
-              |
-            </span>
-          )}
-
-        </React.Fragment>
-
-      ))}
-
-    </div>
-
-  );
+    return (
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
+        {dynamicCities.map((city, index) => (
+          <React.Fragment key={city}>
+            <Link
+              to={`/stores?city=${encodeURIComponent(city)}`}
+              onClick={handleScrollTop}
+              className="text-xs sm:text-[13px] text-gray-400 hover:text-blue-400 transition-colors duration-200"
+            >
+              {city}
+            </Link>
+            {index !== dynamicCities.length - 1 && (
+              <span className="text-gray-600 text-xs">|</span>
+            )}
+          </React.Fragment>
+        ))}
+      </div>
+    );
+  };
 
 
   return (

@@ -1,3 +1,4 @@
+import { useState, useMemo } from "react";
 import { MoreVertical } from "lucide-react";
 import { Visibility, ArrowForward } from "@mui/icons-material";
 import OrderTable from "../components/OrderTable";
@@ -6,15 +7,43 @@ import PageHeader from "../../components/PageHeader";
 import { useNavigate } from "react-router-dom";
 import { useAdminOrders } from "../../api/order.js";
 import { mapFailedOrders } from "../../../utils/orderData";
+import axios from "axios";
+import toast from "react-hot-toast";
+import { API_BASE_URL } from "../../../utils/utils";
 
 export default function FailedOrders() {
   const navigate = useNavigate();
+  const [searchQuery, setSearchQuery] = useState("");
 
-  const { orders, loading, error } = useAdminOrders({
+  const { orders, loading, refetch } = useAdminOrders({
     status: "failed",
   });
 
-  const failedOrders = mapFailedOrders(orders);
+  const failedOrders = useMemo(() => {
+    const mapped = mapFailedOrders(orders);
+    if (!searchQuery.trim()) return mapped;
+    const q = searchQuery.toLowerCase();
+    return mapped.filter(
+      (r) =>
+        String(r.orderId || "").toLowerCase().includes(q) ||
+        String(r.customerName || "").toLowerCase().includes(q) ||
+        String(r.restaurant || "").toLowerCase().includes(q)
+    );
+  }, [orders, searchQuery]);
+
+  const handleMarkCancelled = async (orderId) => {
+    try {
+      await axios.put(
+        `${API_BASE_URL}/api/orders/${orderId}/status`,
+        { status: "cancelled" },
+        { withCredentials: true }
+      );
+      toast.success("Order marked as cancelled/resolved");
+      refetch();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Failed to update order status");
+    }
+  };
 
   const failedOrdersColumns = [
     {
@@ -40,7 +69,13 @@ export default function FailedOrders() {
     {
       key: "action",
       label: "Action",
-      render: () => <ArrowForward className="text-gray-500 cursor-pointer" />,
+      render: (row) => (
+        <ArrowForward
+          className="text-blue-600 cursor-pointer hover:translate-x-0.5 transition"
+          onClick={() => navigate(`/view-order/${row.id}`)}
+          titleAccess="Open Order Resolution"
+        />
+      ),
     },
     {
       key: "customerName",
@@ -116,10 +151,15 @@ export default function FailedOrders() {
     },
     {
       key: "more",
-      label: "",
-      render: () => (
-        <button className="p-2 hover:bg-gray-100 rounded">
-          <MoreVertical size={16} />
+      label: "Resolve",
+      render: (row) => (
+        <button
+          type="button"
+          onClick={() => handleMarkCancelled(row.id)}
+          className="px-2.5 py-1 text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 rounded-lg cursor-pointer"
+          title="Close Failed Order as Cancelled"
+        >
+          Close Order
         </button>
       ),
     },
@@ -140,7 +180,9 @@ export default function FailedOrders() {
           <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input
             type="text"
-            placeholder="Search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search by Order ID, Customer, Store..."
             className="pl-10 pr-4 py-2 border rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-green-500"
           />
         </div>

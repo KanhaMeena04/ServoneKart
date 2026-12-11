@@ -11,14 +11,14 @@ const {
   updateVendorProfile
 } = require('../controllers/vendorController');
 
-// All vendor management routes are accessible by admin (and protect middleware where token is supplied)
-router.get('/credentials/all', getVendorCredentials);
-router.put('/:id/credentials', updateVendorCredentials);
-router.get('/', getVendors);
-router.get('/:id', getVendorById);
-router.patch('/:id/status', updateVendorStatus);
-router.put('/:id/commission', updateVendorCommission);
-router.put('/:id', updateVendorProfile);
+// All vendor management routes are protected for admin
+router.get('/credentials/all', protect, admin, getVendorCredentials);
+router.put('/:id/credentials', protect, admin, updateVendorCredentials);
+router.get('/', protect, admin, getVendors);
+router.get('/:id', protect, admin, getVendorById);
+router.patch('/:id/status', protect, admin, updateVendorStatus);
+router.put('/:id/commission', protect, admin, updateVendorCommission);
+router.put('/:id', protect, admin, updateVendorProfile);
 
 module.exports = router;
 

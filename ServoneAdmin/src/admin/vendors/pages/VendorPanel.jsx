@@ -256,7 +256,7 @@ const VendorPanel = () => {
                   AVG PLATFORM COMMISSION
                 </Typography>
                 <Typography variant="h5" sx={{ fontWeight: 700, mt: 0.5, color: "#2563EB" }}>
-                  12.5%
+                  {Number(stats.averageCommission ?? 0)}%
                 </Typography>
                 <Typography variant="caption" sx={{ color: "text.secondary" }}>
                   Configurable per merchant
@@ -564,18 +564,30 @@ const VendorPanel = () => {
                     <Paper sx={{ p: 2, bgcolor: "#F8FAFC", border: "1px solid #E2E8F0" }}>
                       <Typography variant="caption" sx={{ color: "text.secondary", fontWeight: 600 }}>TRADE / FSSAI / DRUG LICENSE NUMBER</Typography>
                       <Typography variant="body2" sx={{ fontWeight: 700, mt: 0.5 }}>
-                        {selectedVendor.documents?.license?.number || "FSSAI-21423010000241 (Verified)"}
+                        {selectedVendor.documents?.license?.number || selectedVendor.fssaiNumber || "Not Provided"}
                       </Typography>
-                      <Chip label="License Document Valid" size="small" color="success" variant="outlined" sx={{ mt: 1 }} />
+                      <Chip
+                        label={(selectedVendor.documents?.license?.number || selectedVendor.fssaiNumber) ? "License Provided" : "Pending Upload"}
+                        size="small"
+                        color={(selectedVendor.documents?.license?.number || selectedVendor.fssaiNumber) ? "success" : "warning"}
+                        variant="outlined"
+                        sx={{ mt: 1 }}
+                      />
                     </Paper>
                   </Grid>
                   <Grid item xs={12} sm={6}>
                     <Paper sx={{ p: 2, bgcolor: "#F8FAFC", border: "1px solid #E2E8F0" }}>
                       <Typography variant="caption" sx={{ color: "text.secondary", fontWeight: 600 }}>GSTIN / TAX IDENTIFICATION</Typography>
                       <Typography variant="body2" sx={{ fontWeight: 700, mt: 0.5 }}>
-                        {selectedVendor.documents?.gst?.number || "23AABCU9603R1ZM"}
+                        {selectedVendor.documents?.gst?.number || selectedVendor.gstNumber || "Not Provided"}
                       </Typography>
-                      <Chip label="GST Portal Active" size="small" color="success" variant="outlined" sx={{ mt: 1 }} />
+                      <Chip
+                        label={(selectedVendor.documents?.gst?.number || selectedVendor.gstNumber) ? "GST Provided" : "Pending Upload"}
+                        size="small"
+                        color={(selectedVendor.documents?.gst?.number || selectedVendor.gstNumber) ? "success" : "warning"}
+                        variant="outlined"
+                        sx={{ mt: 1 }}
+                      />
                     </Paper>
                   </Grid>
                 </Grid>
@@ -591,15 +603,15 @@ const VendorPanel = () => {
                 <Grid container spacing={2}>
                   <Grid item xs={12} sm={4}>
                     <Typography variant="caption" sx={{ color: "text.secondary" }}>BANK NAME</Typography>
-                    <Typography variant="body2" sx={{ fontWeight: 600 }}>{selectedVendor.bankDetails?.bankName || "HDFC Bank Ltd."}</Typography>
+                    <Typography variant="body2" sx={{ fontWeight: 600 }}>{selectedVendor.bankDetails?.bankName || "Not Provided"}</Typography>
                   </Grid>
                   <Grid item xs={12} sm={4}>
                     <Typography variant="caption" sx={{ color: "text.secondary" }}>ACCOUNT NUMBER</Typography>
-                    <Typography variant="body2" sx={{ fontWeight: 600 }}>{selectedVendor.bankDetails?.accountNumber || "50200049281726"}</Typography>
+                    <Typography variant="body2" sx={{ fontWeight: 600 }}>{selectedVendor.bankDetails?.accountNumber || "Not Provided"}</Typography>
                   </Grid>
                   <Grid item xs={12} sm={4}>
                     <Typography variant="caption" sx={{ color: "text.secondary" }}>IFSC / BRANCH</Typography>
-                    <Typography variant="body2" sx={{ fontWeight: 600 }}>{selectedVendor.bankDetails?.swiftCode || selectedVendor.bankDetails?.branchName || "HDFC0000281"}</Typography>
+                    <Typography variant="body2" sx={{ fontWeight: 600 }}>{selectedVendor.bankDetails?.swiftCode || selectedVendor.bankDetails?.ifscCode || selectedVendor.bankDetails?.branchName || "Not Provided"}</Typography>
                   </Grid>
                 </Grid>
               </Box>

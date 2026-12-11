@@ -36,6 +36,9 @@ class _RestaurantProfileScreenState extends State<RestaurantProfileScreen> with 
   bool _isSaving = false;
   double? _latitude;
   double? _longitude;
+  String? _licenseDocUrl;
+  String? _gstDocUrl;
+  bool _uploadingDoc = false;
 
   bool get _isGrocery =>
       PlatformConfigService.isGroceryPlatform || RestaurantAuthService.isGroceryStore;
@@ -413,6 +416,16 @@ class _RestaurantProfileScreenState extends State<RestaurantProfileScreen> with 
           'email': _emailController.text.trim(),
           'fssaiNumber': _tradeLicenseController.text.trim(),
           'gstNumber': _vatNumberController.text.trim(),
+          'documents': {
+            'license': {
+              'number': _tradeLicenseController.text.trim(),
+              if (_licenseDocUrl != null && _licenseDocUrl!.isNotEmpty) 'url': _licenseDocUrl,
+            },
+            'gst': {
+              'number': _vatNumberController.text.trim(),
+              if (_gstDocUrl != null && _gstDocUrl!.isNotEmpty) 'url': _gstDocUrl,
+            },
+          },
           'restaurantImages': remoteImages,
           if (remoteImages.isNotEmpty) 'image': remoteImages.first,
           if (_latitude != null && _longitude != null) ...{
@@ -1076,11 +1089,19 @@ class _RestaurantProfileScreenState extends State<RestaurantProfileScreen> with 
                   children: [
                     _buildTextField('Trade License Number', _tradeLicenseController),
                     const SizedBox(height: 10),
-                    _buildUploadBox('Upload Trade Licence Number'),
+                    _buildUploadBox(
+                      'Upload Trade Licence Document',
+                      docUrl: _licenseDocUrl,
+                      onTap: () => _pickAndUploadDocument('license'),
+                    ),
                     const SizedBox(height: 16),
-                    _buildTextField('VAT Registration Number', _vatNumberController),
+                    _buildTextField('VAT / GST Registration Number', _vatNumberController),
                     const SizedBox(height: 10),
-                    _buildUploadBox('Upload VAT'),
+                    _buildUploadBox(
+                      'Upload VAT / GST Certificate',
+                      docUrl: _gstDocUrl,
+                      onTap: () => _pickAndUploadDocument('gst'),
+                    ),
                   ],
                 ),
 
@@ -1304,24 +1325,81 @@ class _RestaurantProfileScreenState extends State<RestaurantProfileScreen> with 
     );
   }
 
-  Widget _buildUploadBox(String label) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 18),
-      decoration: BoxDecoration(
-        color: Colors.grey[50],
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey[300]!, width: 1.5),
-      ),
-      child: Column(
-        children: [
-          const Icon(Icons.file_upload_outlined, color: Colors.black54, size: 24),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: GoogleFonts.poppins(fontSize: 12, color: Colors.grey[600], fontWeight: FontWeight.w500),
+  Future<void> _pickAndUploadDocument(String docType) async {
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
+      if (picked == null) return;
+      setState(() => _uploadingDoc = true);
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('token') ?? ApiConstants.authToken;
+      final bytes = await picked.readAsBytes();
+      final req = http.MultipartRequest('POST', Uri.parse('${ApiConstants.baseUrl}/upload'));
+      if (token.isNotEmpty) req.headers['Authorization'] = 'Bearer $token';
+      req.files.add(http.MultipartFile.fromBytes('image', bytes, filename: picked.name));
+      final streamed = await req.send().timeout(const Duration(seconds: 20));
+      final resp = await http.Response.fromStream(streamed);
+      final decoded = jsonDecode(resp.body);
+      if (resp.statusCode >= 200 && resp.statusCode < 300 && decoded is Map) {
+        final url = (decoded['url'] ?? decoded['imageUrl'] ?? '').toString().trim();
+        if (url.isNotEmpty && mounted) {
+          setState(() {
+            if (docType == 'license') {
+              _licenseDocUrl = url;
+            } else {
+              _gstDocUrl = url;
+            }
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Document uploaded! Tap Save Changes to apply.'), backgroundColor: AppColors.primaryGreen),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Document upload failed: $e'), backgroundColor: Colors.redAccent),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _uploadingDoc = false);
+    }
+  }
+
+  Widget _buildUploadBox(String label, {String? docUrl, VoidCallback? onTap}) {
+    final hasFile = docUrl != null && docUrl.isNotEmpty;
+    return InkWell(
+      onTap: _uploadingDoc ? null : onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+        decoration: BoxDecoration(
+          color: hasFile ? AppColors.primaryGreen.withValues(alpha: 0.06) : Colors.grey[50],
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: hasFile ? AppColors.primaryGreen : Colors.grey[300]!,
+            width: 1.5,
           ),
-        ],
+        ),
+        child: Column(
+          children: [
+            Icon(
+              hasFile ? Icons.check_circle_outline : Icons.file_upload_outlined,
+              color: hasFile ? AppColors.primaryGreen : Colors.black54,
+              size: 24,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              _uploadingDoc ? 'Uploading...' : (hasFile ? 'Document Uploaded (Tap to replace)' : label),
+              style: GoogleFonts.poppins(
+                fontSize: 12,
+                color: hasFile ? AppColors.primaryGreen : Colors.grey[600],
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

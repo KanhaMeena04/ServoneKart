@@ -1,140 +1,142 @@
-import React, { useState } from 'react';
-import {
-  TextField,
-  Button,
-  Typography,
-  List,
-  ListItem,
-  ListItemIcon,
-  ListItemText,
-} from '@mui/material';
-import MailOutlineIcon from '@mui/icons-material/MailOutline';
-import SentimentSatisfiedAltIcon from '@mui/icons-material/SentimentSatisfiedAlt';
-import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
-import StorefrontIcon from '@mui/icons-material/Storefront';
-import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
-import ContactMailIcon from '@mui/icons-material/ContactMail';
-import ReceiptIcon from '@mui/icons-material/Receipt';
-import AccountBalanceWalletIcon from '@mui/icons-material/AccountBalanceWallet';
-import SettingsIcon from '@mui/icons-material/Settings';
+import React, { useState, useEffect } from 'react';
+import { TextField, Button, Typography, Switch, FormControlLabel } from '@mui/material';
+import axios from 'axios';
+import toast from 'react-hot-toast';
+import { API_BASE_URL } from '../../../utils/utils';
 
 const EmailSetting = () => {
-  const [activeTab, setActiveTab] = useState('Mail Settings');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [formData, setFormData] = useState({
-    email: 'admin@deliware.app',
-    password: 'â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢',
-    mailDriver: 'smtp',
-    mailDebug: '0',
-    mailHost: 'smtp-relay.sendinblue.com',
-    mailFrom: 'support@deliware.app',
-    mailFromName: 'Deliware',
-    mailPort: '587',
-    mailUsername: 'info@bytesflow.com',
-    mailPassword: 'â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢',
-    mailEncryption: 'TLS'
+    enabled: true,
+    smtpHost: '',
+    smtpPort: 587,
+    senderName: 'Tricelyn',
+    senderEmail: '',
+    notifyOnOrderPlaced: true,
+    notifyOnRefund: true,
   });
 
-  const sidebarItems = [
-    { text: 'New Order Mail', icon: <MailOutlineIcon fontSize="small" /> },
-    { text: 'Cancelled Order Mail', icon: <SentimentSatisfiedAltIcon fontSize="small" /> },
-    { text: 'Failed Order Mail', icon: <ErrorOutlineIcon fontSize="small" /> },
-    { text: 'Restaurant Signup Mail', icon: <StorefrontIcon fontSize="small" /> },
-    { text: 'Restaurant Activation Mail', icon: <CheckCircleOutlineIcon fontSize="small" /> },
-    { text: 'Driver Signup Mail', icon: <ContactMailIcon fontSize="small" /> },
-    { text: 'Driver Activation Mail', icon: <CheckCircleOutlineIcon fontSize="small" /> },
-    { text: 'Contact Form', icon: <MailOutlineIcon fontSize="small" /> },
-    { text: 'Invoice', icon: <ReceiptIcon fontSize="small" /> },
-    { text: 'Wallet OTP Mail', icon: <AccountBalanceWalletIcon fontSize="small" /> },
-    { text: 'Mail Settings', icon: <SettingsIcon fontSize="small" /> },
-  ];
+  useEffect(() => {
+    const token = localStorage.getItem('token') || localStorage.getItem('adminToken');
+    axios
+      .get(`${API_BASE_URL}/api/settings`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        withCredentials: true,
+      })
+      .then((res) => {
+        if (res.data?.emailConfig) {
+          setFormData((prev) => ({ ...prev, ...res.data.emailConfig }));
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
 
   const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: name === 'smtpPort' ? Number(value) || 587 : value }));
   };
 
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const token = localStorage.getItem('token') || localStorage.getItem('adminToken');
+      await axios.put(
+        `${API_BASE_URL}/api/admin/settings`,
+        {
+          emailConfig: formData,
+          emailEnable: formData.enabled ? 'Yes' : 'No',
+        },
+        {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          withCredentials: true,
+        }
+      );
+      toast.success('Email configuration saved to database!');
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Failed to save email settings');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) return <div className="p-6 text-xs text-gray-500">Loading email settings...</div>;
+
   return (
-    <div className="p-6 bg-gray-50 min-h-screen">
-      <div className="bg-white rounded shadow-sm border border-gray-100 flex min-h-[600px]">
-        
-        {/* Left Sidebar Navigation */}
-        <div className="w-1/4 border-r border-gray-100 py-4">
-          <List component="nav">
-            {sidebarItems.map((item) => {
-              const isActive = activeTab === item.text;
-              return (
-                <ListItem 
-                  button 
-                  key={item.text}
-                  onClick={() => setActiveTab(item.text)}
-                  className={`py-2 px-6 transition-colors ${
-                    isActive ? 'bg-[#00a689] text-white' : 'text-gray-500 hover:bg-gray-50'
-                  }`}
-                >
-                  <ListItemIcon className={`min-w-[30px] ${isActive ? 'text-white' : 'text-gray-400'}`}>
-                    {item.icon}
-                  </ListItemIcon>
-                  <ListItemText 
-                    primary={item.text} 
-                    primaryTypographyProps={{ style: { fontSize: '12px', fontWeight: isActive ? '600' : '400' } }} 
-                  />
-                </ListItem>
-              );
-            })}
-          </List>
+    <div className="p-6 bg-gray-50 font-sans">
+      <div className="bg-white rounded-md shadow-sm border border-gray-100 p-6 max-w-[1600px] mx-auto space-y-5">
+        <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+          <Typography variant="subtitle1" className="font-bold text-gray-800">
+            Email &amp; Transactional Mail Settings
+          </Typography>
+          <FormControlLabel
+            control={
+              <Switch
+                checked={Boolean(formData.enabled)}
+                onChange={(e) => setFormData((p) => ({ ...p, enabled: e.target.checked }))}
+              />
+            }
+            label={<span className="text-xs font-semibold text-gray-700">{formData.enabled ? 'Enabled' : 'Disabled'}</span>}
+          />
         </div>
 
-        {/* Right Content Form */}
-        <div className="w-3/4 p-8">
-          <div className="grid grid-cols-2 gap-x-8 gap-y-4">
-            
-            <InputField label="Email" name="email" value={formData.email} onChange={handleChange} />
-            <InputField label="Password" name="password" type="password" value={formData.password} onChange={handleChange} />
-            
-            <InputField label="Mail Driver" name="mailDriver" value={formData.mailDriver} onChange={handleChange} />
-            <InputField label="Mail Debug" name="mailDebug" value={formData.mailDebug} onChange={handleChange} />
-            
-            <InputField label="Mail Host" name="mailHost" value={formData.mailHost} onChange={handleChange} />
-            <InputField label="Mail From" name="mailFrom" value={formData.mailFrom} onChange={handleChange} />
-            
-            <InputField label="Mail From Name" name="mailFromName" value={formData.mailFromName} onChange={handleChange} />
-            <InputField label="Mail Port" name="mailPort" value={formData.mailPort} onChange={handleChange} />
-            
-            <InputField label="Mail Username" name="mailUsername" value={formData.mailUsername} onChange={handleChange} />
-            <InputField label="Mail Password" name="mailPassword" type="password" value={formData.mailPassword} onChange={handleChange} />
-            
-            <InputField label="Mail Encryption" name="mailEncryption" value={formData.mailEncryption} onChange={handleChange} />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <InputField label="SMTP Host" name="smtpHost" value={formData.smtpHost || ''} onChange={handleChange} placeholder="smtp.gmail.com" />
+          <InputField label="SMTP Port" name="smtpPort" type="number" value={formData.smtpPort || 587} onChange={handleChange} />
+          <InputField label="Sender Name" name="senderName" value={formData.senderName || ''} onChange={handleChange} />
+          <InputField label="Sender Email" name="senderEmail" value={formData.senderEmail || ''} onChange={handleChange} placeholder="care@tricelyn.com" />
+        </div>
 
-            <div className="col-span-2 pt-4">
-              <Button 
-                variant="contained" 
-                className="bg-[#00a689] hover:bg-[#1c6d57] capitalize px-6 py-1.5 shadow-none"
-                sx={{ backgroundColor: '#00a689', textTransform: 'none', minWidth: '100px' }}
-              >
-                Save
-              </Button>
-            </div>
+        <div className="flex flex-wrap gap-6">
+          <FormControlLabel
+            control={
+              <Switch
+                checked={Boolean(formData.notifyOnOrderPlaced)}
+                onChange={(e) => setFormData((p) => ({ ...p, notifyOnOrderPlaced: e.target.checked }))}
+                size="small"
+              />
+            }
+            label={<span className="text-xs text-gray-700">Send Order Confirmation Emails</span>}
+          />
+          <FormControlLabel
+            control={
+              <Switch
+                checked={Boolean(formData.notifyOnRefund)}
+                onChange={(e) => setFormData((p) => ({ ...p, notifyOnRefund: e.target.checked }))}
+                size="small"
+              />
+            }
+            label={<span className="text-xs text-gray-700">Send Refund Notification Emails</span>}
+          />
+        </div>
 
-          </div>
+        <div>
+          <Button
+            variant="contained"
+            disabled={saving}
+            onClick={handleSave}
+            sx={{ backgroundColor: '#00a689', textTransform: 'none', minWidth: '140px' }}
+          >
+            {saving ? 'Saving...' : 'Save Email Settings'}
+          </Button>
         </div>
       </div>
     </div>
   );
 };
 
-// Internal reusable text field
 const InputField = ({ label, ...props }) => (
   <div className="flex flex-col gap-1">
-    <Typography variant="caption" className="text-gray-400 font-medium">
+    <Typography variant="caption" className="text-gray-500 font-medium">
       {label}
     </Typography>
-    <TextField 
-      fullWidth 
-      size="small" 
+    <TextField
+      fullWidth
+      size="small"
       variant="outlined"
-      InputProps={{
-        style: { fontSize: '13px', color: '#4b5563' }
-      }}
-      {...props} 
+      InputProps={{ style: { fontSize: '13px', color: '#4b5563' } }}
+      {...props}
     />
   </div>
 );

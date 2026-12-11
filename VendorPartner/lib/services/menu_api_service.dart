@@ -300,11 +300,12 @@ class MenuApiService {
         final List<Map<String, dynamic>> parsed = rawList is List
             ? rawList.map<Map<String, dynamic>>((e) => Map<String, dynamic>.from(e as Map)).toList()
             : [];
+        final statsMap = decoded['stats'] is Map ? decoded['stats'] as Map : const {};
         return {
           'success': true,
           'items': parsed,
-          'lowStockCount': decoded['lowStockCount'] ?? 0,
-          'outOfStockCount': decoded['outOfStockCount'] ?? 0,
+          'lowStockCount': statsMap['lowStockCount'] ?? decoded['lowStockCount'] ?? 0,
+          'outOfStockCount': statsMap['outOfStockCount'] ?? decoded['outOfStockCount'] ?? 0,
         };
       }
       return {

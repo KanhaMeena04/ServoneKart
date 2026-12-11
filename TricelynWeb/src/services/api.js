@@ -120,4 +120,10 @@ export const membershipService = {
   submitEnquiry: (data) => api.post('/memberships/enquiry', data),
 };
 
+// Cities & Service Areas (Dynamic from Admin DB)
+export const locationService = {
+  getCities: () => api.get('/cities'),
+  getActiveServiceAreas: () => api.get('/service-areas/active'),
+};
+
 export default api;

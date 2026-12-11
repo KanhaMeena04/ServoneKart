@@ -9,9 +9,10 @@ import {
   FormControlLabel,
   Radio,
   Typography,
-  Chip
+  Chip,
+  Switch
 } from '@mui/material';
-import { PhotoSizeSelectActual, ViewCarousel, ViewWeek, AutoAwesome } from '@mui/icons-material';
+import { PhotoSizeSelectActual, ViewCarousel, ViewWeek, AutoAwesome, Panorama } from '@mui/icons-material';
 
 import { useRestaurantBanner } from '../../api/restaurantbanner.js';
 import { useRestaurantNameList } from '../../api/restaurant.js';
@@ -52,13 +53,14 @@ const AddRestaurantBannerForm = () => {
   const [uploadedImageUrl, setUploadedImageUrl] = useState('');
 
   const [formData, setFormData] = useState({
-    placement: 'hero', // 'hero' | 'offer_card'
+    placement: 'promo', // 'promo' | 'hero' | 'offer_card'
     title: '',
     subtitle: '',
-    badge: 'TRICELYN FRESH · IN MINUTES',
-    buttonText: 'Order Fresh',
+    badge: '',
+    buttonText: 'Explore Range',
     link: '/category/fruits-vegetables',
     bgGradient: 'from-[#064e3b] via-[#047857] to-[#10b981]',
+    showTextOverlay: false,
     position: 1,
     restaurant: 'all',
     city: 'all',
@@ -103,7 +105,11 @@ const AddRestaurantBannerForm = () => {
       const next = { ...prev, [name]: value };
       // Preset defaults based on placement
       if (name === 'placement') {
-        if (value === 'hero') {
+        if (value === 'promo') {
+          next.badge = '';
+          next.buttonText = 'Explore Range';
+          next.showTextOverlay = false;
+        } else if (value === 'hero') {
           next.badge = 'TRICELYN FRESH · IN MINUTES';
           next.buttonText = 'Order Fresh';
         } else {
@@ -144,6 +150,7 @@ const AddRestaurantBannerForm = () => {
     payload.append('buttonText', formData.buttonText || 'Shop Now');
     payload.append('link', formData.link || '/categories');
     payload.append('bgGradient', formData.bgGradient || 'from-[#002b80] via-[#0145F2] to-[#38bdf8]');
+    payload.append('showTextOverlay', formData.showTextOverlay ? 'true' : 'false');
     payload.append('position', Number(formData.position) || 1);
     payload.append('city', formData.city || 'all');
     payload.append('isActive', formData.status === 'active');
@@ -222,11 +229,37 @@ const AddRestaurantBannerForm = () => {
                 name="placement"
                 value={formData.placement}
                 onChange={handleChange}
-                className="gap-4"
+                className="grid grid-cols-1 md:grid-cols-3 gap-3"
               >
                 <div
+                  onClick={() => setFormData(p => ({ ...p, placement: 'promo', badge: '', buttonText: 'Explore Range', showTextOverlay: false }))}
+                  className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                    formData.placement === 'promo'
+                      ? 'border-[#0145F2] bg-white shadow-xs'
+                      : 'border-gray-200 bg-white/60 hover:border-gray-300'
+                  }`}
+                >
+                  <FormControlLabel
+                    value="promo"
+                    control={<Radio sx={{ color: '#0145F2', '&.Mui-checked': { color: '#0145F2' } }} />}
+                    label={
+                      <div className="ml-1">
+                        <div className="flex items-center gap-1.5 font-bold text-gray-900 flex-wrap">
+                          <Panorama className="text-purple-600 text-xl" />
+                          <span>Promo Banner Carousel</span>
+                          <Chip label="Homepage Main" size="small" className="bg-purple-100 text-purple-700 font-bold text-[10px]" />
+                        </div>
+                        <p className="text-xs text-gray-500 mt-1">
+                          Auto-scrolling image banner above Shop by Category. Best with 4:1 wide banner images (e.g. 1200×300px).
+                        </p>
+                      </div>
+                    }
+                  />
+                </div>
+
+                <div
                   onClick={() => setFormData(p => ({ ...p, placement: 'hero', badge: 'TRICELYN FRESH · IN MINUTES', buttonText: 'Order Fresh' }))}
-                  className={`flex-1 p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                  className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${
                     formData.placement === 'hero'
                       ? 'border-[#0145F2] bg-white shadow-xs'
                       : 'border-gray-200 bg-white/60 hover:border-gray-300'
@@ -237,13 +270,13 @@ const AddRestaurantBannerForm = () => {
                     control={<Radio sx={{ color: '#0145F2', '&.Mui-checked': { color: '#0145F2' } }} />}
                     label={
                       <div className="ml-1">
-                        <div className="flex items-center gap-1.5 font-bold text-gray-900">
+                        <div className="flex items-center gap-1.5 font-bold text-gray-900 flex-wrap">
                           <ViewCarousel className="text-[#0145F2] text-xl" />
                           <span>Hero Carousel Slider</span>
                           <Chip label="Top Slider" size="small" className="bg-blue-100 text-blue-700 font-bold text-[10px]" />
                         </div>
                         <p className="text-xs text-gray-500 mt-1">
-                          Large interactive top hero banner with auto-sliding transitions, full bleed images, and gradient ambiance.
+                          Top hero banner with gradient background and text overlay (controlled by Hero Banner toggle).
                         </p>
                       </div>
                     }
@@ -252,7 +285,7 @@ const AddRestaurantBannerForm = () => {
 
                 <div
                   onClick={() => setFormData(p => ({ ...p, placement: 'offer_card', badge: 'FLAT 30% OFF', buttonText: 'Shop Now', bgGradient: 'from-[#7c2d12] via-[#c2410c] to-[#ea580c]' }))}
-                  className={`flex-1 p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                  className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${
                     formData.placement === 'offer_card'
                       ? 'border-[#0145F2] bg-white shadow-xs'
                       : 'border-gray-200 bg-white/60 hover:border-gray-300'
@@ -263,13 +296,13 @@ const AddRestaurantBannerForm = () => {
                     control={<Radio sx={{ color: '#0145F2', '&.Mui-checked': { color: '#0145F2' } }} />}
                     label={
                       <div className="ml-1">
-                        <div className="flex items-center gap-1.5 font-bold text-gray-900">
+                        <div className="flex items-center gap-1.5 font-bold text-gray-900 flex-wrap">
                           <ViewWeek className="text-emerald-600 text-xl" />
-                          <span>Promo Offer Card (3-Column)</span>
+                          <span>Promo Offer Card (3-Col)</span>
                           <Chip label="Feature Grid" size="small" className="bg-emerald-100 text-emerald-700 font-bold text-[10px]" />
                         </div>
                         <p className="text-xs text-gray-500 mt-1">
-                          Compact promo card for the 3-column feature grid below hero. Swipeable on mobile with offer badge.
+                          Compact promo card for 3-column offer grids &amp; mobile app promotions.
                         </p>
                       </div>
                     }
@@ -494,6 +527,20 @@ const AddRestaurantBannerForm = () => {
                     placeholder="https://images.unsplash.com/... or ImageKit link"
                     className="w-full bg-white border border-gray-300 rounded-xl px-3 py-1.5 text-xs font-mono outline-none focus:border-[#0145F2]"
                   />
+
+                  {formData.placement === 'promo' && (
+                    <div className="mt-2 p-3 rounded-xl bg-purple-50/70 border border-purple-200 flex items-center justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-bold text-gray-800">Show Text &amp; Button Overlay on Banner</p>
+                        <p className="text-[11px] text-gray-500">Keep OFF if your banner image already includes text &amp; button design.</p>
+                      </div>
+                      <Switch
+                        checked={Boolean(formData.showTextOverlay)}
+                        onChange={(e) => setFormData(p => ({ ...p, showTextOverlay: e.target.checked }))}
+                        color="primary"
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -504,7 +551,33 @@ const AddRestaurantBannerForm = () => {
                 Live Preview (How it will render on Customer Website & App)
               </label>
 
-              {formData.placement === 'hero' ? (
+              {formData.placement === 'promo' ? (
+                /* Promo Carousel Preview */
+                <div className="max-w-3xl mx-auto relative aspect-[4/1] rounded-2xl overflow-hidden bg-[#07162E] shadow-sm border border-blue-950/40 flex items-center">
+                  {preview ? (
+                    <img src={preview} alt="preview" className="w-full h-full object-cover object-center" />
+                  ) : (
+                    <div className="w-full h-full flex flex-col items-center justify-center text-white/50 text-xs gap-1">
+                      <PhotoSizeSelectActual className="text-4xl" />
+                      <span>Upload a 4:1 wide banner image (e.g. 1200×300px)</span>
+                    </div>
+                  )}
+                  {formData.showTextOverlay && (
+                    <div className="absolute inset-0 bg-gradient-to-r from-[#07162E]/90 via-[#07162E]/55 to-transparent p-6 flex flex-col justify-center items-start text-white">
+                      {formData.badge && (
+                        <span className="inline-block px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase bg-white/20 border border-white/30 mb-1">
+                          {formData.badge}
+                        </span>
+                      )}
+                      <h3 className="text-lg font-black leading-tight">{formData.title || 'Banner Title'}</h3>
+                      {formData.subtitle && <p className="text-xs text-white/85 line-clamp-1 mt-0.5">{formData.subtitle}</p>}
+                      <span className="mt-2 px-4 py-1 bg-emerald-500 text-white rounded-full font-bold text-xs">
+                        {formData.buttonText || 'Explore Range'}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              ) : formData.placement === 'hero' ? (
                 /* Hero Preview */
                 <div className={`w-full rounded-2xl overflow-hidden relative p-6 flex items-center justify-between min-h-[160px] bg-gradient-to-r ${formData.bgGradient} text-white shadow-sm`}>
                   <div className="max-w-[65%] space-y-2 z-10">

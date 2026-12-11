@@ -22,6 +22,7 @@ const bannerSchema = new mongoose.Schema(
     buttonText: { type: String, default: "Shop Now" }, // e.g. "Order Fresh", "Shop Now", "Explore"
     link: { type: String, default: "" }, // route or target URL e.g. "/category/fruits-vegetables"
     bgGradient: { type: String, default: "from-[#002b80] via-[#0055ff] to-[#38bdf8]" },
+    showTextOverlay: { type: Boolean, default: false },
     targetId: { type: mongoose.Schema.Types.ObjectId, refPath: "targetModel" },
     targetModel: {
       type: String,

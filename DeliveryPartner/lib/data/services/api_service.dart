@@ -242,6 +242,8 @@ class ApiService {
         Uri.parse(ApiConstants.updateLocation),
         headers: await _getHeaders(),
         body: jsonEncode({
+          'lat': latitude,
+          'long': longitude,
           'latitude': latitude,
           'longitude': longitude,
           'speed': speed,
@@ -280,10 +282,13 @@ class ApiService {
     }
   }
 
-  static Future<Map<String, dynamic>> getOrderHistory() async {
+  static Future<Map<String, dynamic>> getOrderHistory({String? status}) async {
     try {
+      final uri = Uri.parse(ApiConstants.driverOrderHistory).replace(
+        queryParameters: status != null && status.isNotEmpty ? {'status': status} : null,
+      );
       final response = await http.get(
-        Uri.parse(ApiConstants.driverOrderHistory),
+        uri,
         headers: await _getHeaders(),
       ).timeout(const Duration(seconds: 15));
 
@@ -408,12 +413,17 @@ class ApiService {
   static Future<Map<String, dynamic>> completeDeliveryWithOTP({
     required String orderId,
     required String otp,
+    String? proofImage,
   }) async {
     try {
       final response = await http.post(
         Uri.parse("${ApiConstants.baseUrl}/riders/orders/verify-delivery"),
         headers: await _getHeaders(),
-        body: jsonEncode({'orderId': orderId, 'otp': otp.trim()}),
+        body: jsonEncode({
+          'orderId': orderId,
+          'otp': otp.trim(),
+          if (proofImage != null && proofImage.isNotEmpty) 'proofImage': proofImage,
+        }),
       ).timeout(const Duration(seconds: 15));
 
       final data = _tryDecode(response.body);
@@ -452,7 +462,7 @@ class ApiService {
         Uri.parse("${ApiConstants.baseUrl}/riders/orders/$orderId/reject"),
         headers: await _getHeaders(),
         body: jsonEncode({
-          if (reason != null) ...{'reason': reason},
+          'reason': (reason != null && reason.trim().isNotEmpty) ? reason.trim() : 'Declined by rider',
         }),
       ).timeout(const Duration(seconds: 15));
       final data = _tryDecode(response.body);
@@ -511,7 +521,7 @@ class ApiService {
   static Future<bool> updateRiderProfilePic(String imageUrl) async {
     try {
       final token = await AuthService.getToken();
-      final url = Uri.parse('${ApiConstants.baseUrl}/rider/profile');
+      final url = Uri.parse('${ApiConstants.baseUrl}/riders/profile');
       final response = await http.patch(
         url,
         headers: {

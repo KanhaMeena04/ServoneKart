@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../../logic/blocs/driver/driver_bloc.dart';
 import '../../../logic/blocs/driver/driver_event.dart';
 import '../../../logic/blocs/driver/driver_state.dart';
@@ -540,7 +542,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                       Expanded(
                         child: OutlinedButton(
                           onPressed: () {
-                            context.read<DriverBloc>().add(DeclineOrder(orderId: _currentOrder['_id'] ?? ''));
+                            context.read<DriverBloc>().add(DeclineOrder(orderId: _currentOrder['_id'] ?? '', reason: 'Declined by rider'));
                             Navigator.pop(context);
                           },
                           style: OutlinedButton.styleFrom(
@@ -770,6 +772,22 @@ class _InlineDeliveryOtpFormState extends State<InlineDeliveryOtpForm> {
 
   final TextEditingController _otpController = TextEditingController();
   bool _isSendingOtp = false;
+  String? _proofImageDataUri;
+  bool _hasProofPhoto = false;
+
+  Future<void> _pickProofPhoto() async {
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(source: ImageSource.camera, imageQuality: 70);
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _proofImageDataUri = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+        _hasProofPhoto = true;
+      });
+    } catch (_) {}
+  }
 
   void _sendOtp() async {
     setState(() => _isSendingOtp = true);
@@ -802,6 +820,7 @@ class _InlineDeliveryOtpFormState extends State<InlineDeliveryOtpForm> {
         orderId: widget.order['_id'] ?? '',
         status: 'delivered',
         otp: code,
+        proofImage: _proofImageDataUri,
       ),
     );
   }
@@ -845,6 +864,23 @@ class _InlineDeliveryOtpFormState extends State<InlineDeliveryOtpForm> {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: _pickProofPhoto,
+            icon: Icon(
+              _hasProofPhoto ? Icons.check_circle : Icons.camera_alt_outlined,
+              size: 16,
+              color: _hasProofPhoto ? Colors.green[700] : primaryGreen,
+            ),
+            label: Text(
+              _hasProofPhoto ? 'Delivery Photo Attached (Tap to retake)' : 'Attach Proof of Delivery Photo (Optional)',
+              style: TextStyle(fontSize: 12, color: _hasProofPhoto ? Colors.green[700] : primaryGreen),
+            ),
+            style: OutlinedButton.styleFrom(
+              side: BorderSide(color: _hasProofPhoto ? Colors.green : primaryGreen.withValues(alpha: 0.4)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
           ),
           const SizedBox(height: 12),
           Row(

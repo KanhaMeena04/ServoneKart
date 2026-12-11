@@ -790,17 +790,23 @@ exports.driverSendOtp = async (req, res) => {
     }
     
     const isRegistered = !!(user && user.name && !user.name.startsWith("Rider ") && user.name !== "New Customer");
+    const isProduction = process.env.NODE_ENV === "production";
 
-    return res.status(200).json({
+    const responsePayload = {
       success: true,
       message: "OTP sent successfully to driver",
       mobile: phoneNum,
+      exists: isRegistered,
       isRegistered,
       isReturning: isRegistered,
       isNewUser: !isRegistered,
-      testOtp: generatedOtp,
       smsDispatched: smsResult ? smsResult.success : false
-    });
+    };
+    if (!isProduction && (!smsResult || !smsResult.success)) {
+      responsePayload.testOtp = generatedOtp;
+    }
+
+    return res.status(200).json(responsePayload);
   } catch (error) {
     console.error("Driver Send OTP Error:", error);
     return res.status(500).json({ message: error.message });
@@ -845,6 +851,12 @@ exports.driverVerifyOtp = async (req, res) => {
     if (user.role === "user") {
       user.role = "rider";
     }
+    const rawPin = (req.body.pin || "").toString().trim();
+    let hashedPin = null;
+    if (rawPin && rawPin.length >= 4) {
+      hashedPin = await bcrypt.hash(rawPin, 10);
+      user.pin = hashedPin;
+    }
     const incomingFcm = req.body.fcmToken || req.body.token || req.body.deviceToken || req.body.pushToken;
     if (incomingFcm && typeof incomingFcm === 'string' && incomingFcm.trim()) {
       user.fcmToken = incomingFcm.trim();
@@ -866,6 +878,7 @@ exports.driverVerifyOtp = async (req, res) => {
         phone: user.phone || user.mobile,
         mobile: user.mobile,
         email: user.email,
+        ...(hashedPin ? { pin: hashedPin } : {}),
         vehicle: { type: "bike" },
         verificationStatus: "pending",
         riderVerified: false,
@@ -873,9 +886,17 @@ exports.driverVerifyOtp = async (req, res) => {
         isAvailable: false,
         status: "inactive"
       });
-    } else if (!riderDoc.user || riderDoc.user.toString() !== user._id.toString()) {
-      riderDoc.user = user._id;
-      await riderDoc.save();
+    } else {
+      let dirty = false;
+      if (!riderDoc.user || riderDoc.user.toString() !== user._id.toString()) {
+        riderDoc.user = user._id;
+        dirty = true;
+      }
+      if (hashedPin) {
+        riderDoc.pin = hashedPin;
+        dirty = true;
+      }
+      if (dirty) await riderDoc.save();
     }
 
     const isReturning = !!(
@@ -918,39 +939,26 @@ exports.driverVerifyOtp = async (req, res) => {
 
 exports.driverLoginWithPin = async (req, res) => {
   try {
-    const { mobile, phone } = req.body;
+    const { mobile, phone, pin } = req.body;
     const phoneNum = (mobile || phone || "").toString().trim();
-    if (!phoneNum) {
-      return res.status(400).json({ success: false, message: "Mobile number is required" });
+    const enteredPin = (pin || "").toString().trim();
+    if (!phoneNum || !enteredPin) {
+      return res.status(400).json({ success: false, message: "Mobile number and PIN are required" });
     }
 
     const cleanDigits = phoneNum.replace(/[^0-9]/g, '');
     const last10 = cleanDigits.slice(-10);
     const phoneVariations = [phoneNum, cleanDigits, last10, `+91${last10}`, `91${last10}`].filter(Boolean);
 
-    let user = await User.findOne({
+    const user = await User.findOne({
       $or: [
         { mobile: { $in: phoneVariations } },
         { phone: { $in: phoneVariations } }
       ]
     });
 
-    if (user && user.isDeleted) {
-      return res.status(404).json({ success: false, message: "User not found" });
-    }
-
-    if (!user) {
-      const salt = await bcrypt.genSalt(10);
-      const hashedPassword = await bcrypt.hash("admin123", salt);
-      user = await User.create({
-        name: `Rider ${last10.slice(-4)}`,
-        email: `rider_${last10}@ecdkart.com`,
-        mobile: `+91${last10}`,
-        phone: `+91${last10}`,
-        password: hashedPassword,
-        role: "rider",
-        isVerified: true
-      });
+    if (!user || user.isDeleted) {
+      return res.status(404).json({ success: false, message: "Rider account not found. Please register via OTP first." });
     }
 
     let riderDoc = await Rider.findOne({
@@ -962,20 +970,26 @@ exports.driverLoginWithPin = async (req, res) => {
     });
 
     if (!riderDoc) {
-      riderDoc = await Rider.create({
-        user: user._id,
-        name: user.name,
-        phone: user.phone || user.mobile,
-        mobile: user.mobile,
-        email: user.email,
-        vehicle: { type: "bike" },
-        verificationStatus: "pending",
-        riderVerified: false,
-        isOnline: false,
-        isAvailable: false,
-        status: "inactive"
-      });
-    } else if (!riderDoc.user || riderDoc.user.toString() !== user._id.toString()) {
+      return res.status(404).json({ success: false, message: "Rider profile not found. Please complete registration via OTP." });
+    }
+
+    const storedPin = user.pin || riderDoc.pin;
+    if (!storedPin) {
+      return res.status(400).json({ success: false, message: "PIN not set for this account. Please login with OTP." });
+    }
+
+    let pinValid = false;
+    if (String(storedPin).startsWith('$2')) {
+      pinValid = await bcrypt.compare(enteredPin, String(storedPin));
+    } else {
+      pinValid = String(storedPin) === enteredPin;
+    }
+
+    if (!pinValid) {
+      return res.status(401).json({ success: false, message: "Invalid PIN. Please try again." });
+    }
+
+    if (!riderDoc.user || riderDoc.user.toString() !== user._id.toString()) {
       riderDoc.user = user._id;
       await riderDoc.save();
     }

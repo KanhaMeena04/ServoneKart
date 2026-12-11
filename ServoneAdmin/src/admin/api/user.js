@@ -199,10 +199,30 @@ const useCODBlockUnblock = () => {
   return { toggleCodBlock };
 };
 
+/* ================== ACCOUNT BLOCK / UNBLOCK ================== */
+const useUserAccountBlock = () => {
+  const toggleUserBlock = async (userId, isBlocked) => {
+    try {
+      const headers = getAuthHeaders();
+      const res = await axios.put(
+        `${API_BASE_URL}/api/admin/users/${userId}/block`,
+        { isBlocked: !!isBlocked, block: !!isBlocked },
+        { headers, withCredentials: true }
+      );
+      return res.data;
+    } catch (error) {
+      throw error.response?.data || error;
+    }
+  };
+
+  return { toggleUserBlock };
+};
+
 export {
   useUsers,
   useUserDetails,
   useAddMoneyToWallet,
   useWalletDetails,
-  useCODBlockUnblock
+  useCODBlockUnblock,
+  useUserAccountBlock
 };

@@ -210,7 +210,7 @@ exports.adminCreateRestaurant = async (req, res) => {
       timing,
     } = req.body;
     const parsedLocation = parseIfString(location);
-    const parsedTiming = parseIfString(timing);
+    const parsedTiming = parseIfString(timing || operationalHours);
     const parsedBankDetails = normalizeBankDetails(bankDetails);
     const parsedCuisine = normalizeCuisine(parseIfString(cuisine));
     const parsedName = normalizeTranslation(name);
@@ -610,6 +610,7 @@ exports.applyForRestaurant = async (req, res) => {
       brand,
       bankDetails,
       timing,
+      operationalHours,
       ownerName,
       ownerEmail,
       ownerMobile,
@@ -621,16 +622,24 @@ exports.applyForRestaurant = async (req, res) => {
     } = req.body;
 
     let targetUser = req.user;
-    const vendorMobile = (ownerMobile || mobile || contactNumber || "").toString().trim();
+    const rawMobile = (ownerMobile || mobile || contactNumber || "").toString().trim();
+    const cleanVendorDigits = rawMobile.replace(/\D/g, '');
+    const vendorPhone10 = cleanVendorDigits.slice(-10);
+    const vendorMobile = vendorPhone10 || rawMobile;
     const vendorEmail = (ownerEmail || email || "").toString().trim();
-    const vendorPin = (ownerPin || pin || "1234").toString().trim();
+    const rawVendorPin = (ownerPin || pin || "").toString().trim();
+    const saltForPin = await bcrypt.genSalt(10);
+    const hashedVendorPin = rawVendorPin
+      ? (rawVendorPin.startsWith('$2') ? rawVendorPin : await bcrypt.hash(rawVendorPin, saltForPin))
+      : await bcrypt.hash("1234", saltForPin);
 
     if (!targetUser) {
       if (!vendorMobile) {
         return res.status(400).json({ message: "Mobile number is required for registration" });
       }
 
-      const queryOr = [{ mobile: vendorMobile }];
+      const phoneVariations = [rawMobile, cleanVendorDigits, vendorPhone10, vendorPhone10 ? `+91${vendorPhone10}` : '', vendorPhone10 ? `91${vendorPhone10}` : ''].filter(Boolean);
+      const queryOr = [{ mobile: { $in: phoneVariations } }];
       if (vendorEmail) {
         queryOr.push({ email: vendorEmail });
       }
@@ -640,7 +649,7 @@ exports.applyForRestaurant = async (req, res) => {
       const defaultName = (typeof name === "object" ? name?.en : name) || (ownerName && ownerName.trim()) || `Partner ${vendorMobile.slice(-4)}`;
       const defaultEmail = vendorEmail || `vendor_${vendorMobile.replace(/\D/g, "") || Date.now()}@ecdkart.com`;
       const salt = await bcrypt.genSalt(10);
-      const hashedPassword = await bcrypt.hash(ownerPassword || vendorPin || "1234", salt);
+      const hashedPassword = await bcrypt.hash(ownerPassword || rawVendorPin || "1234", salt);
 
       if (!targetUser) {
         targetUser = await User.create({
@@ -648,22 +657,22 @@ exports.applyForRestaurant = async (req, res) => {
           email: defaultEmail,
           mobile: vendorMobile,
           password: hashedPassword,
-          pin: vendorPin || "1234",
+          pin: hashedVendorPin,
           role: "restaurant_owner",
           isVerified: true
         });
       } else {
-        if (!targetUser.name) targetUser.name = defaultName;
-        if (!targetUser.email) targetUser.email = defaultEmail;
+        if (!targetUser.name || targetUser.name.startsWith('Partner ')) targetUser.name = defaultName;
+        if (!targetUser.email || targetUser.email.startsWith('partner_')) targetUser.email = defaultEmail;
         if (!targetUser.mobile) targetUser.mobile = vendorMobile;
         if (!targetUser.password) targetUser.password = hashedPassword;
-        if (vendorPin) targetUser.pin = vendorPin;
+        if (rawVendorPin) targetUser.pin = hashedVendorPin;
         targetUser.role = "restaurant_owner";
         await targetUser.save();
       }
     } else {
-      if (vendorPin) {
-        targetUser.pin = vendorPin;
+      if (rawVendorPin) {
+        targetUser.pin = hashedVendorPin;
         await targetUser.save();
       }
     }
@@ -691,7 +700,7 @@ exports.applyForRestaurant = async (req, res) => {
       reuseRejected = true;
     }
     const parsedLocation = parseIfString(location);
-    const parsedTiming = parseIfString(timing);
+    const parsedTiming = parseIfString(timing || operationalHours);
     const parsedBankDetails = normalizeBankDetails(bankDetails);
     const parsedDocuments = parseIfString(bodyDocuments);
     const parsedCuisine = normalizeCuisine(parseIfString(cuisine));
@@ -800,6 +809,14 @@ exports.applyForRestaurant = async (req, res) => {
         const gstUrl = await uploadToImageKit(gstFile, `gst_${Date.now()}.jpg`, '/documents');
         documents.gst.file = gstUrl;
         documents.gst.url = gstUrl;
+      }
+    }
+    if (documents.pan && (documents.pan.file || documents.pan.url)) {
+      const panFile = documents.pan.file || documents.pan.url;
+      if (panFile && (panFile.startsWith('data:') || panFile.length > 200)) {
+        const panUrl = await uploadToImageKit(panFile, `pan_${Date.now()}.jpg`, '/documents');
+        documents.pan.file = panUrl;
+        documents.pan.url = panUrl;
       }
     }
 
@@ -1259,7 +1276,12 @@ exports.updateRestaurant = async (req, res) => {
       "autoReadyNotification",
       "pickupSlotDurationMinutes",
       "maxPickupCapacity",
-      "timing"
+      "timing",
+      "fssaiNumber",
+      "gstNumber",
+      "documents",
+      "contactNumber",
+      "email"
     ];
     const adminAllowed = ownerAllowed.concat([
       "contactNumber",
@@ -3032,12 +3054,13 @@ exports.vendorSendOtp = async (req, res) => {
     if (!user) {
       const salt = await bcrypt.genSalt(10);
       const hashedPassword = await bcrypt.hash("1234", salt);
+      const hashedDefaultPin = await bcrypt.hash("1234", salt);
       user = await User.create({
         name: `Partner ${phone10.slice(-4)}`,
         email: `partner_${phone10}@tricelyn.com`,
         mobile: phone10,
         password: hashedPassword,
-        pin: "1234",
+        pin: hashedDefaultPin,
         role: "restaurant_owner",
         isVerified: false,
         otp: testOtp,
@@ -3058,9 +3081,10 @@ exports.vendorSendOtp = async (req, res) => {
       success: true,
       message: "Real-time OTP sent successfully to your mobile number",
       mobile: phone10,
+      smsDispatched: Boolean(smsResult?.success),
     };
-    if (!isProduction || smsResult.success === false) {
-      responseData.testOtp = testOtp; // For fallback testing if SIM network is unavailable
+    if (!isProduction && smsResult?.success === false) {
+      responseData.testOtp = testOtp;
     }
     return res.status(200).json(responseData);
   } catch (error) {
@@ -3925,6 +3949,7 @@ exports.vendorToggleMenuItem = async (req, res) => {
     if (!product) return res.status(404).json({ success: false, message: "Item not found" });
     product.isAvailable = !product.isAvailable;
     product.available = product.isAvailable;
+    product.inStock = product.isAvailable;
     await product.save();
     return res.status(200).json({ success: true, isAvailable: product.isAvailable, product });
   } catch (error) {
@@ -4093,15 +4118,34 @@ exports.vendorLoginWithPin = async (req, res) => {
     }
 
     const bcrypt = require("bcryptjs");
-    const storedPin = restaurantDoc?.pin || restaurantDoc?.ownerPin || user?.pin || restaurantDoc?.restaurantKey || "1234";
+    const cleanInputPin = String(inputPin).trim();
+    const candidatePins = [
+      restaurantDoc?.pin,
+      restaurantDoc?.ownerPin,
+      user?.pin,
+      restaurantDoc?.restaurantKey,
+    ].filter(Boolean);
     const storedPass = user?.password;
 
-    let isMatch = (String(storedPin).trim() === String(inputPin).trim()) ||
-                  (user?.pin && String(user.pin).trim() === String(inputPin).trim());
+    let isMatch = false;
+    for (const candidate of candidatePins) {
+      const cStr = String(candidate).trim();
+      if (cStr.startsWith('$2')) {
+        try {
+          if (await bcrypt.compare(cleanInputPin, cStr)) {
+            isMatch = true;
+            break;
+          }
+        } catch (e) {}
+      } else if (cStr === cleanInputPin) {
+        isMatch = true;
+        break;
+      }
+    }
 
     if (!isMatch && storedPass) {
       try {
-        isMatch = await bcrypt.compare(String(inputPin).trim(), storedPass);
+        isMatch = await bcrypt.compare(cleanInputPin, storedPass);
       } catch (e) {}
     }
 

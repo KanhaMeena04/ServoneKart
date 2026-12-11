@@ -52,7 +52,7 @@ export default function ApproveRestaurants() {
     extraActions: [
       {
         label: "Menu",
-        onClick: (row) => navigate(`/restaurants/${row.id}/menu`)
+        onClick: (row) => navigate(`/edit-restaurant-menu/${row.id}`)
       }
     ]
   }), [navigate]);

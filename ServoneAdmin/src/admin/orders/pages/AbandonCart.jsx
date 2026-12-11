@@ -16,7 +16,7 @@ export default function AbandonOrders() {
   const { orders } = useAdminOrders({ status: "abandon" });
 
     const handleView = (row) => {
-    navigate(`/admin/orders/${row._id}`);
+    navigate(`/view-order/${row._id || row.id}`);
   };
 
   const mappedOrders = useMemo(
@@ -46,7 +46,7 @@ export default function AbandonOrders() {
       render: (row) => (
         <Visibility
           className="text-gray-500 cursor-pointer"
-          onClick={() => navigate(`/view-order/${row.id}`)}
+          onClick={() => navigate(`/view-order/${row._id || row.id}`)}
         />
       ),
     },
@@ -125,13 +125,18 @@ export default function AbandonOrders() {
     {
       key: "total",
       label: "Total",
-      render: (row) => `RM ${row.total.toFixed(2)}`,
+      render: (row) => `₹ ${Number(row.total || row.totalAmount || 0).toFixed(2)}`,
     },
     {
       key: "action",
       label: "Action",
-      render: () => (
-        <button className="p-2 hover:bg-gray-100 rounded">
+      render: (row) => (
+        <button
+          type="button"
+          onClick={() => handleView(row)}
+          className="p-2 hover:bg-gray-100 rounded cursor-pointer"
+          title="View Order Details"
+        >
           <MoreVertical size={16} />
         </button>
       ),

@@ -97,7 +97,7 @@ class DriverBloc extends Bloc<DriverEvent, DriverState> {
     ));
 
     try {
-      final result = await ApiService.markReachedStore();
+      final result = await ApiService.markReachedStore(event.orderId);
       if (result['success'] == true) {
         final updatedUser = event.currentUser?.copyWith(
           isOnline: true,
@@ -179,6 +179,7 @@ class DriverBloc extends Bloc<DriverEvent, DriverState> {
     try {
       final activeResponse = await ApiService.getActiveOrders();
       final historyResponse = await ApiService.getOrderHistory();
+      final cancelledResponse = await ApiService.getOrderHistory(status: 'cancelled');
       final summaryResponse = await ApiService.getDriverSummary();
 
       List<dynamic> newActiveOrders = List<dynamic>.from(_activeOrders);
@@ -262,6 +263,25 @@ class DriverBloc extends Bloc<DriverEvent, DriverState> {
         newCancelledOrders = normalizedOrders.where((o) => o['deliveryStatus'] == 'cancelled' || o['deliveryStatus'] == 'failed').toList();
       }
 
+      if (cancelledResponse['success'] == true) {
+        final cData = cancelledResponse['data'] ?? cancelledResponse['orders'];
+        final List<dynamic> rawCancelled = cData is List
+            ? cData
+            : (cData is Map && cData['orders'] is List ? cData['orders'] as List : []);
+        for (var o in rawCancelled) {
+          if (o is! Map) continue;
+          final normalized = Map<String, dynamic>.from(o);
+          normalized['deliveryStatus'] = (o['status'] ?? 'cancelled').toString().toLowerCase();
+          normalized['_id'] = o['orderId'] ?? o['_id'] ?? '';
+          final amount = (o['customer'] is Map ? o['customer']['payableAmount'] : null) ?? o['payableAmount'] ?? o['totalAmount'] ?? 0.0;
+          normalized['totalAmount'] = amount;
+          normalized['payableAmount'] = amount;
+          if (!newCancelledOrders.any((x) => (x['_id'] ?? '').toString() == normalized['_id'].toString())) {
+            newCancelledOrders.add(normalized);
+          }
+        }
+      }
+
       if (summaryResponse['success'] == true && summaryResponse['data'] != null) {
         _summaryData = summaryResponse['data'];
       }
@@ -302,11 +322,18 @@ class DriverBloc extends Bloc<DriverEvent, DriverState> {
     ));
 
     try {
-      final Map<String, dynamic> result = await ApiService.updateOrderStatus(
-        orderId: event.orderId,
-        status: event.status,
-        otp: event.otp,
-      );
+      final Map<String, dynamic> result =
+          (event.status == 'delivered' && event.otp != null && event.otp!.trim().isNotEmpty)
+              ? await ApiService.completeDeliveryWithOTP(
+                  orderId: event.orderId,
+                  otp: event.otp!.trim(),
+                  proofImage: event.proofImage,
+                )
+              : await ApiService.updateOrderStatus(
+                  orderId: event.orderId,
+                  status: event.status,
+                  otp: event.otp,
+                );
 
       if (result['success'] == true) {
         String message = 'Order status updated successfully';
@@ -453,7 +480,10 @@ class DriverBloc extends Bloc<DriverEvent, DriverState> {
     ));
 
     try {
-      final result = await ApiService.declineOrder(event.orderId, reason: event.reason);
+      final result = await ApiService.declineOrder(
+        event.orderId,
+        reason: event.reason ?? 'Declined by rider',
+      );
       if (result['success'] == true) {
         String message = 'Order declined successfully';
         if (result['data'] is Map && result['data']['message'] != null) {

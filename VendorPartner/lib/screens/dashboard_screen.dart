@@ -294,14 +294,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
         final parsedOrders = ordersList.map<Order>((json) => Order.fromJson(json)).toList();
 
+        final now = DateTime.now();
         double computedRevenue = 0.0;
         for (var o in parsedOrders) {
-          if (o.status != 'Cancelled' && o.status != 'Failed') {
-            computedRevenue += o.totalAmount;
+          final isCurrentMonth = o.createdAt == null ||
+              (o.createdAt!.year == now.year && o.createdAt!.month == now.month);
+          if (isCurrentMonth && o.status != 'Cancelled' && o.status != 'Failed') {
+            computedRevenue += (o.restaurantEarning ?? o.totalAmount);
           }
         }
 
-        // Detect new incoming orders for ringtone & alert popup
+        // Detect new incoming orders for ringtone & alert popup (respecting user notification prefs)
         if (_isFirstFetch) {
           for (var o in parsedOrders) {
             _knownOrderIds.add(o.id);
@@ -310,9 +313,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
         } else {
           final newIncoming = parsedOrders.where((o) => (o.status == 'Placed' || o.status == 'Pending') && !_knownOrderIds.contains(o.id)).toList();
           if (newIncoming.isNotEmpty) {
+            final allowOrderAlerts = prefs.getBool('notif_newOrder') ?? true;
             for (var o in newIncoming) {
               _knownOrderIds.add(o.id);
-              _showNewOrderAlertDialog(o);
+              if (allowOrderAlerts) {
+                _showNewOrderAlertDialog(o);
+              }
             }
           }
         }
@@ -409,6 +415,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   void _playOrderRingtone() async {
     try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!(prefs.getBool('notif_sound') ?? true)) return;
       if (_isRingtonePlaying) return;
       _isRingtonePlaying = true;
       _ringPlayCount = 1;

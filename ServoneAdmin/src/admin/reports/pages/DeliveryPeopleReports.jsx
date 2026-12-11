@@ -11,14 +11,13 @@ function DeliveryPeopleReports() {
     fetchRiderReport({ page: 1, limit: 20 });
   }, [fetchRiderReport]);
 
-  // map API data to table
   const data = reports.map(r => ({
     name: r.name,
-    city: r.city,
-    area: r.area || '-',
-    orders: `₹${r.totalOrders?.toFixed(2) || '0.00'}`,
-    earnings: `₹${r.totalEarnings?.toFixed(2) || '0.00'}`,
-    pending: `₹${r.pendingPayouts?.toFixed(2) || '0.00'}`
+    city: r.city || '-',
+    area: r.zone || r.area || '-',
+    orders: Number(r.totalOrders || 0),
+    earnings: `₹${Number(r.totalEarnings || 0).toFixed(2)}`,
+    pending: `₹${Number(r.pendingPayouts || 0).toFixed(2)}`
   }));
 
   return (

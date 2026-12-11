@@ -437,6 +437,10 @@ exports.createCategory = async (req, res) => {
       restaurantAppVisible,
       seoTitle,
       seoDescription,
+      isRestricted,
+      restrictionType,
+      restrictionNote,
+      requiresDocumentVerification,
     } = req.body;
 
     if (!name || typeof name !== "string" || !name.trim()) {
@@ -508,6 +512,10 @@ exports.createCategory = async (req, res) => {
       restaurantAppVisible: restaurantAppVisible !== false,
       seoTitle: seoTitle || "",
       seoDescription: seoDescription || "",
+      isRestricted: Boolean(isRestricted),
+      restrictionType: restrictionType || "none",
+      restrictionNote: restrictionNote || "",
+      requiresDocumentVerification: Boolean(requiresDocumentVerification),
     });
 
     // Write AuditLog
@@ -559,6 +567,10 @@ exports.updateCategory = async (req, res) => {
       restaurantAppVisible,
       seoTitle,
       seoDescription,
+      isRestricted,
+      restrictionType,
+      restrictionNote,
+      requiresDocumentVerification,
     } = req.body;
 
     const category = await Category.findById(id);
@@ -641,6 +653,10 @@ exports.updateCategory = async (req, res) => {
     if (restaurantAppVisible !== undefined) category.restaurantAppVisible = restaurantAppVisible;
     if (seoTitle !== undefined) category.seoTitle = seoTitle;
     if (seoDescription !== undefined) category.seoDescription = seoDescription;
+    if (isRestricted !== undefined) category.isRestricted = Boolean(isRestricted);
+    if (restrictionType !== undefined) category.restrictionType = restrictionType || "none";
+    if (restrictionNote !== undefined) category.restrictionNote = restrictionNote;
+    if (requiresDocumentVerification !== undefined) category.requiresDocumentVerification = Boolean(requiresDocumentVerification);
 
     await category.save();
 

@@ -398,6 +398,14 @@ exports.getVendors = async (req, res) => {
       if (v._id) verticalBreakdown[v._id] = v.count;
     });
 
+    const commAgg = await Restaurant.aggregate([
+      { $match: { adminCommission: { $type: "number" } } },
+      { $group: { _id: null, avgComm: { $avg: "$adminCommission" } } }
+    ]);
+    const avgCommission = commAgg[0]?.avgComm !== undefined
+      ? Number(Number(commAgg[0].avgComm).toFixed(2))
+      : 0;
+
     return res.status(200).json({
       success: true,
       data: allVendors,
@@ -413,7 +421,7 @@ exports.getVendors = async (req, res) => {
         activeVendors: approvedTotal,
         pendingApprovals: pendingTotal,
         suspendedVendors: suspendedTotal,
-        averageCommission: 12.5,
+        averageCommission: avgCommission,
         verticalBreakdown,
       },
     });

@@ -785,6 +785,12 @@ exports.getCompletedOrdersForRider = async (req, res) => {
     }
     const { page, limit, skip } = getPaginationParams(req, 20);
     const riderIds = [riderProfile._id, req.user._id];
+    const requestedStatus = String(req.query.status || '').toLowerCase();
+    const statusFilter = requestedStatus === 'cancelled'
+      ? { $or: [{ status: 'cancelled' }, { deliveryStatus: 'cancelled' }] }
+      : requestedStatus === 'all'
+      ? { $or: [{ status: { $in: ["delivered", "completed", "cancelled"] } }, { deliveryStatus: { $in: ["delivered", "completed", "cancelled"] } }] }
+      : { $or: [{ status: { $in: ["delivered", "completed"] } }, { deliveryStatus: { $in: ["delivered", "completed"] } }] };
     const query = {
       $and: [
         {
@@ -794,12 +800,7 @@ exports.getCompletedOrdersForRider = async (req, res) => {
             { driver: { $in: riderIds } }
           ]
         },
-        {
-          $or: [
-            { status: { $in: ["delivered", "completed"] } },
-            { deliveryStatus: { $in: ["delivered", "completed"] } }
-          ]
-        }
+        statusFilter
       ]
     };
     const [orders, total] = await Promise.all([
@@ -924,7 +925,12 @@ exports.onboardRider = async (req, res) => {
 
     if (name && name.trim()) user.name = name.trim();
     if (email && email.trim()) user.email = email.trim().toLowerCase();
-    if (pin) user.pin = pin;
+    let hashedRiderPin = null;
+    if (pin && String(pin).trim()) {
+      const bcrypt = require('bcryptjs');
+      hashedRiderPin = String(pin).startsWith('$2') ? String(pin) : await bcrypt.hash(String(pin).trim(), 10);
+      user.pin = hashedRiderPin;
+    }
     if (phone || mobile) {
       user.mobile = mobile || phone || user.mobile;
       user.phone = phone || mobile || user.phone;
@@ -1050,17 +1056,37 @@ exports.onboardRider = async (req, res) => {
       await user.save();
     }
 
+    let resolvedServiceAreaId = existing?.serviceArea || null;
+    const matchZone = (workZone || '').trim();
+    const matchCity = (workCity || address?.city || '').trim();
+    const matchZip = (address?.zipCode || address?.pincode || '').toString().trim();
+    if (matchZone || matchZip || matchCity) {
+      try {
+        const ServiceArea = require('../models/ServiceArea');
+        const sa = await ServiceArea.findOne({
+          isServiceActive: true,
+          $or: [
+            ...(matchZip ? [{ pincode: matchZip }] : []),
+            ...(matchZone ? [{ zone: new RegExp(`^${matchZone}$`, 'i') }] : []),
+            ...(matchCity ? [{ city: new RegExp(`^${matchCity}$`, 'i') }] : []),
+          ],
+        });
+        if (sa) resolvedServiceAreaId = sa._id;
+      } catch (_) {}
+    }
+
     const riderPayload = {
       user: user._id,
       name: user.name || name,
       email: user.email || email,
       phone: user.phone || user.mobile || phone || mobile,
       mobile: user.mobile || user.phone || mobile || phone,
-      pin: pin || user.pin || existing?.pin,
+      pin: hashedRiderPin || user.pin || existing?.pin,
       profilePic: profilePicUrl || user.profilePic,
       address: address || existing?.address || (workCity ? { city: workCity } : undefined),
       workCity: workCity || existing?.workCity || "",
       workZone: workZone || existing?.workZone || "",
+      serviceArea: resolvedServiceAreaId,
       vehicle: {
         ...(existing?.vehicle || {}),
         ...vehicle,
@@ -1074,7 +1100,7 @@ exports.onboardRider = async (req, res) => {
         verified: existing?.bankDetails?.verified ?? false,
         verificationStatus: existing?.bankDetails?.verificationStatus ?? 'pending'
       },
-      currentLocation: location || existing?.currentLocation || { type: 'Point', coordinates: [77.0658, 28.2888] },
+      currentLocation: location || existing?.currentLocation || { type: 'Point', coordinates: [77.2167, 28.6315] },
       verificationStatus: existing?.verificationStatus || "pending",
       riderVerified: existing?.riderVerified ?? false,
       isOnline: false,
@@ -1287,15 +1313,22 @@ exports.getEarningsSummary = async (req, res) => {
       return sendError(res, 404, "Rider profile not found");
     }
     const match = { rider: riderProfile._id, status: 'delivered' };
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+
     let groupId = null;
     if (period === 'week') groupId = { $isoWeek: '$deliveredAt' };
     else if (period === 'month') groupId = { $dateToString: { format: '%Y-%m', date: '$deliveredAt' } };
     else groupId = { $dateToString: { format: '%Y-%m-%d', date: '$deliveredAt' } };
-    const [agg, wallet] = await Promise.all([
+    const [agg, todayAgg, wallet] = await Promise.all([
       Order.aggregate([
         { $match: match },
-        { $group: { _id: groupId, earnings: { $sum: '$riderEarning' }, orders: { $sum: 1 } } },
+        { $group: { _id: groupId, earnings: { $sum: { $ifNull: ['$riderEarning', { $ifNull: ['$driverEarnings', 0] }] } }, orders: { $sum: 1 } } },
         { $sort: { _id: -1 } }
+      ]),
+      Order.aggregate([
+        { $match: { rider: riderProfile._id, status: 'delivered', $or: [{ deliveredAt: { $gte: todayStart } }, { updatedAt: { $gte: todayStart } }] } },
+        { $group: { _id: null, earnings: { $sum: { $ifNull: ['$riderEarning', { $ifNull: ['$driverEarnings', 0] }] } }, orders: { $sum: 1 } } }
       ]),
       RiderWallet.findOne({ rider: riderProfile._id }),
     ]);
@@ -1303,18 +1336,38 @@ exports.getEarningsSummary = async (req, res) => {
       (acc, cur) => ({ earnings: acc.earnings + (cur.earnings || 0), orders: acc.orders + (cur.orders || 0) }),
       { earnings: 0, orders: 0 }
     );
+    const todayStats = todayAgg[0] || { earnings: 0, orders: 0 };
+
+    // Calculate today's active seconds from persisted shift timestamps
+    let todayActiveSeconds = 0;
+    const isSameDay = riderProfile.activeTimeDate && new Date(riderProfile.activeTimeDate) >= todayStart;
+    if (isSameDay) {
+      todayActiveSeconds = Number(riderProfile.todayActiveSeconds || 0);
+    }
+    if (riderProfile.isOnline && riderProfile.lastOnlineAt) {
+      const shiftStart = new Date(Math.max(new Date(riderProfile.lastOnlineAt).getTime(), todayStart.getTime()));
+      todayActiveSeconds += Math.max(0, Math.floor((Date.now() - shiftStart.getTime()) / 1000));
+    }
+    const activeHours = Number((todayActiveSeconds / 3600).toFixed(2));
+    const ratingVal = typeof riderProfile.rating === 'object'
+      ? Number(riderProfile.rating?.average || 5.0)
+      : Number(riderProfile.rating || 5.0);
+
     res.status(200).json({
       success: true,
       period,
       aggregation: agg,
       totals,
       data: {
-        todayEarnings: totals.earnings || 0,
-        completedOrders: totals.orders || 0,
-        activeHours: 0.0,
-        rating: 5.0,
+        todayEarnings: Number((todayStats.earnings || 0).toFixed(2)),
+        completedOrders: todayStats.orders || 0,
+        orders_completed: todayStats.orders || 0,
+        ride_time_seconds: todayActiveSeconds,
+        activeHours,
+        rating: ratingVal,
         totalDeliveries: totals.orders || 0,
-        earnings: totals.earnings || 0
+        earnings: Number((todayStats.earnings || 0).toFixed(2)),
+        totalEarnings: Number((totals.earnings || 0).toFixed(2)),
       },
       wallet: wallet ? {
         availableBalance: Number((wallet.availableBalance || 0).toFixed(2)),
@@ -2218,7 +2271,13 @@ exports.adminClearSOS = async (req, res) => {
 };
 exports.updateLocation = async (req, res) => {
   try {
-    const { long, lat } = req.body;
+    const rawLong = req.body.long ?? req.body.longitude ?? req.body.lng;
+    const rawLat = req.body.lat ?? req.body.latitude;
+    const long = Number(rawLong);
+    const lat = Number(rawLat);
+    if (!Number.isFinite(long) || !Number.isFinite(lat)) {
+      return res.status(400).json({ message: 'Valid latitude and longitude are required' });
+    }
     const locationUtils = require('../utils/locationUtils');
     const rider = await Rider.findOneAndUpdate(
       { user: req.user._id },
@@ -2227,7 +2286,9 @@ exports.updateLocation = async (req, res) => {
           type: 'Point',
           coordinates: [long, lat]
         },
-        lastLocationUpdateAt: new Date() // ✅ CHANGED: field name
+        ...(req.body.speed !== undefined ? { speed: Number(req.body.speed) || 0 } : {}),
+        ...(req.body.heading !== undefined ? { heading: Number(req.body.heading) || 0 } : {}),
+        lastLocationUpdateAt: new Date()
       },
       { new: true }
     ).populate('user', 'name');
@@ -3524,7 +3585,7 @@ exports.verifyPickup = async (req, res) => {
 };
 exports.verifyDelivery = async (req, res) => {
   try {
-    const { orderId, otp } = req.body;
+    const { orderId, otp, proofImage } = req.body;
     const Order = require('../models/Order');
     const orderStateValidator = require('../utils/orderStateValidator');
     const socketService = require('../services/socketService');
@@ -3534,14 +3595,22 @@ exports.verifyDelivery = async (req, res) => {
     if (!riderProfile) return res.status(404).json({ message: "Rider profile not found" });
     const riderCheck = orderStateValidator.validateRiderDelivery(order, riderProfile._id);
     if (!riderCheck.valid) return res.status(400).json({ message: riderCheck.error });
-    if (new Date() > order.deliveryOtpExpiresAt) {
+    if (order.deliveryOtpExpiresAt && new Date() > order.deliveryOtpExpiresAt) {
       return res.status(400).json({
         message: "Delivery OTP expired. Request new one.",
         code: "OTP_EXPIRED"
       });
     }
-    if (!order.deliveryOtp || order.deliveryOtp !== otp) {
+    if (!order.deliveryOtp || String(order.deliveryOtp).trim() !== String(otp || '').trim()) {
       return res.status(400).json({ message: "Invalid Delivery OTP" });
+    }
+    if (proofImage && typeof proofImage === 'string') {
+      try {
+        const ikUrl = /^https?:\/\//i.test(proofImage)
+          ? proofImage
+          : await uploadToImageKit(proofImage, `delivery_proof_${order._id}.jpg`);
+        if (ikUrl) order.deliveryProofImage = ikUrl;
+      } catch (_) {}
     }
     const oldStatus = order.status;
     order.status = 'delivered';
@@ -3800,7 +3869,7 @@ exports.resendPickupOTP = async (req, res) => {
     if (!order.rider || order.rider.toString() !== riderProfile._id.toString()) {
       return res.status(403).json({ message: "This order is not assigned to you" });
     }
-    const allowedStatuses = ['assigned', 'reached_restaurant'];
+    const allowedStatuses = ['assigned', 'reached_restaurant', 'reached_store', 'arrived_restaurant'];
     if (!allowedStatuses.includes(order.status)) {
       return res.status(400).json({
         message: `Pickup OTP can only be resent before pickup. Current status: ${order.status}`,
@@ -3841,7 +3910,7 @@ exports.resendDeliveryOTP = async (req, res) => {
     if (!order.rider || order.rider.toString() !== riderProfile._id.toString()) {
       return res.status(403).json({ message: "This order is not assigned to you" });
     }
-    const allowedStatuses = ['picked_up', 'delivery_arrived'];
+    const allowedStatuses = ['picked_up', 'out_for_delivery', 'on_the_way', 'delivery_arrived', 'reached_customer_location'];
     if (!allowedStatuses.includes(order.status)) {
       return res.status(400).json({
         message: `Delivery OTP can only be resent after pickup. Current status: ${order.status}`,
@@ -4342,12 +4411,7 @@ exports.rejectOrder = async (req, res) => {
   try {
     const orderId = req.params.id;
     const riderUserId = req.user._id;
-    const { reason } = req.body;
-    if (!reason || reason.trim().length === 0) {
-      return res.status(400).json({
-        message: "Please provide a reason for rejecting this order"
-      });
-    }
+    const reason = (req.body?.reason && String(req.body.reason).trim()) || 'Declined by rider';
     const riderProfile = await Rider.findOne({ user: riderUserId });
     if (!riderProfile) {
       return res.status(404).json({ message: "Rider profile not found" });
@@ -4882,10 +4946,36 @@ exports.driverToggleOnline = async (req, res) => {
       nextOnline = !riderDoc.isOnline;
     }
 
+    const isVerifiedRider =
+      riderDoc.riderVerified === true ||
+      riderDoc.verificationStatus === 'approved' ||
+      riderDoc.approvalStatus === 'approved';
+
+    if (nextOnline && !isVerifiedRider) {
+      return res.status(403).json({
+        success: false,
+        message: "Your KYC verification is pending admin approval. You can go online once approved."
+      });
+    }
+
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const isSameDay = riderDoc.activeTimeDate && new Date(riderDoc.activeTimeDate) >= todayStart;
+    if (!isSameDay) {
+      riderDoc.todayActiveSeconds = 0;
+      riderDoc.activeTimeDate = todayStart;
+    }
+    if (nextOnline && !riderDoc.isOnline) {
+      riderDoc.lastOnlineAt = new Date();
+    } else if (!nextOnline && riderDoc.isOnline && riderDoc.lastOnlineAt) {
+      const shiftStart = new Date(Math.max(new Date(riderDoc.lastOnlineAt).getTime(), todayStart.getTime()));
+      const elapsedSec = Math.max(0, Math.floor((Date.now() - shiftStart.getTime()) / 1000));
+      riderDoc.todayActiveSeconds = Number(riderDoc.todayActiveSeconds || 0) + elapsedSec;
+      riderDoc.lastOnlineAt = null;
+    }
+
     riderDoc.isOnline = nextOnline;
     riderDoc.isAvailable = nextOnline;
-    riderDoc.verificationStatus = 'approved';
-    riderDoc.riderVerified = true;
     riderDoc.status = nextOnline ? "active" : "inactive";
     await riderDoc.save();
 

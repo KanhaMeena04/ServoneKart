@@ -179,7 +179,7 @@ export default function OrdersAnalytics() {
               >
                 <span className="w-2 h-2 rounded-full bg-blue-600 inline-block"></span>
                 <span>All-Time DB Total:</span>
-                <span className="font-extrabold text-blue-900">{totalAllTimeOrders || 149} Orders</span>
+                <span className="font-extrabold text-blue-900">{totalAllTimeOrders ?? 0} Orders</span>
               </span>
 
               <span
@@ -324,7 +324,7 @@ export default function OrdersAnalytics() {
             stats={stats}
             todayOrders={todayOrders}
             onSelectPeriod={setPeriod}
-            totalDbOrders={totalAllTimeOrders || 149}
+            totalDbOrders={totalAllTimeOrders ?? 0}
           />
         </div>
 

@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_polyline_points/flutter_polyline_points.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -166,6 +168,8 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
     } catch (_) {}
   }
 
+  DateTime? _lastLocationSyncAt;
+
   void _startLocationSubscription() {
     _positionSubscription = Geolocator.getPositionStream(
       locationSettings: const LocationSettings(
@@ -177,6 +181,18 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
         setState(() {
           _driverLatLng = LatLng(position.latitude, position.longitude);
         });
+        final now = DateTime.now();
+        if (_lastLocationSyncAt == null || now.difference(_lastLocationSyncAt!).inSeconds >= 12) {
+          _lastLocationSyncAt = now;
+          context.read<DriverBloc>().add(
+            UpdateDriverLocation(
+              latitude: position.latitude,
+              longitude: position.longitude,
+              speed: position.speed,
+              heading: position.heading,
+            ),
+          );
+        }
       }
     });
   }
@@ -447,9 +463,149 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
         }
       }
     } else if (_currentDeliveryStatus == 'out_for_delivery' || _currentDeliveryStatus == 'on_the_way' || _currentDeliveryStatus == 'reached_customer_location' || _currentDeliveryStatus == 'delivery_arrived') {
-      setState(() => _isLoading = true);
-      context.read<DriverBloc>().add(UpdateOrderStatus(orderId: orderId, status: 'delivered'));
+      _openDeliveryOtpSheet(orderId);
     }
+  }
+
+  void _openDeliveryOtpSheet(String orderId) {
+    final otpCtrl = TextEditingController();
+    bool sendingOtp = false;
+    bool submitting = false;
+    String? proofDataUri;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (modalCtx, setModalState) {
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                16,
+                20,
+                MediaQuery.of(modalCtx).viewInsets.bottom + 24,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Verify Delivery OTP',
+                        style: GoogleFonts.poppins(fontSize: 17, fontWeight: FontWeight.bold),
+                      ),
+                      TextButton.icon(
+                        onPressed: sendingOtp
+                            ? null
+                            : () async {
+                                setModalState(() => sendingOtp = true);
+                                final res = await ApiService.sendDeliveryOtp(orderId);
+                                if (modalCtx.mounted) {
+                                  setModalState(() => sendingOtp = false);
+                                }
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text(res['message']?.toString() ?? 'OTP sent')),
+                                  );
+                                }
+                              },
+                        icon: const Icon(Icons.send, size: 15),
+                        label: Text(sendingOtp ? 'Sending...' : 'Resend OTP'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: otpCtrl,
+                    keyboardType: TextInputType.number,
+                    maxLength: 4,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, letterSpacing: 6),
+                    decoration: InputDecoration(
+                      hintText: 'Enter 4-digit customer OTP',
+                      counterText: '',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      try {
+                        final picked = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 70);
+                        if (picked == null) return;
+                        final bytes = await picked.readAsBytes();
+                        setModalState(() {
+                          proofDataUri = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+                        });
+                      } catch (_) {}
+                    },
+                    icon: Icon(
+                      proofDataUri != null ? Icons.check_circle : Icons.camera_alt_outlined,
+                      size: 16,
+                    ),
+                    label: Text(proofDataUri != null ? 'Delivery Photo Attached' : 'Attach Proof Photo (Optional)'),
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton(
+                      onPressed: submitting
+                          ? null
+                          : () async {
+                              final code = otpCtrl.text.trim();
+                              if (code.length != 4) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('Please enter 4-digit delivery OTP')),
+                                );
+                                return;
+                              }
+                              setModalState(() => submitting = true);
+                              final res = await ApiService.completeDeliveryWithOTP(
+                                orderId: orderId,
+                                otp: code,
+                                proofImage: proofDataUri,
+                              );
+                              if (!mounted) return;
+                              if (res['success'] == true) {
+                                if (Navigator.canPop(modalCtx)) Navigator.pop(modalCtx);
+                                context.read<DriverBloc>().add(const LoadActiveOrders());
+                                setState(() {
+                                  _currentDeliveryStatus = 'delivered';
+                                });
+                                _showOrderDeliveredDialog();
+                              } else {
+                                setModalState(() => submitting = false);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(res['message']?.toString() ?? 'Invalid Delivery OTP'),
+                                    backgroundColor: Colors.red,
+                                  ),
+                                );
+                              }
+                            },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: primaryGreen,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      child: Text(submitting ? 'Verifying...' : 'Confirm Delivery'),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   void _showOrderDeliveredDialog() {
@@ -756,13 +912,22 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                                 'Estimated Arrival',
                                 style: TextStyle(color: Colors.grey, fontSize: 13),
                               ),
-                              Text(
-                                'Est. Arrival',
-                                style: TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
-                                  color: _isToRestaurant ? Colors.orange[700] : primaryGreen,
-                                ),
+                              Builder(
+                                builder: (_) {
+                                  final distStr = _getLiveDistance();
+                                  final distKm = double.tryParse(distStr);
+                                  final etaText = distKm != null
+                                      ? '~${(distKm * 3.0).ceil().clamp(2, 90)} mins'
+                                      : 'Calculating...';
+                                  return Text(
+                                    etaText,
+                                    style: TextStyle(
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.bold,
+                                      color: _isToRestaurant ? Colors.orange[700] : primaryGreen,
+                                    ),
+                                  );
+                                },
                               ),
                             ],
                           ),

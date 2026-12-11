@@ -57,6 +57,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _regMobileController = TextEditingController();
   final _regPasswordController = TextEditingController();
   final _regConfirmPasswordController = TextEditingController();
+  String _verifiedRegisterToken = '';
 
   // 6-digit Register OTP Controllers & Focus Nodes
   final List<TextEditingController> _regOtpControllers =
@@ -369,23 +370,48 @@ class _LoginScreenState extends State<LoginScreen> {
     }
 
     setState(() => _isLoading = true);
-    await Future.delayed(const Duration(milliseconds: 300));
+    try {
+      final response = await http
+          .post(
+            Uri.parse(ApiConstants.sendOtp),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'mobile': mobile}),
+          )
+          .timeout(const Duration(seconds: 12));
 
-    if (mounted) {
-      setState(() {
-        _isLoading = false;
-        _currentMode = AuthMode.registerOtp;
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('6-Digit Verification Code sent to your Email/SMS!'),
-            backgroundColor: AppTheme.primaryGreen),
-      );
+      if (!mounted) return;
+      final resData = jsonDecode(response.body);
+      if (response.statusCode == 200) {
+        setState(() {
+          _isLoading = false;
+          _currentMode = AuthMode.registerOtp;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text(resData['message']?.toString() ?? '6-Digit Verification Code sent via SMS!'),
+              backgroundColor: AppTheme.primaryGreen),
+        );
+      } else {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text(resData['message']?.toString() ?? 'Failed to send OTP'),
+              backgroundColor: Colors.red),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Network error sending OTP: $e'), backgroundColor: Colors.red),
+        );
+      }
     }
   }
 
   Future<void> _handleVerifyRegisterOtp() async {
     final otpCode = _regOtpControllers.map((c) => c.text.trim()).join();
+    final mobile = _regMobileController.text.trim();
     if (otpCode.length < 6) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -396,22 +422,48 @@ class _LoginScreenState extends State<LoginScreen> {
     }
 
     setState(() => _isLoading = true);
-    await Future.delayed(const Duration(milliseconds: 300));
+    try {
+      final response = await http
+          .post(
+            Uri.parse(ApiConstants.verifyOtp),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'mobile': mobile, 'otp': otpCode}),
+          )
+          .timeout(const Duration(seconds: 12));
 
-    if (mounted) {
-      setState(() {
-        _isLoading = false;
-        _currentMode = AuthMode.restaurantDetails;
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text(
-              PlatformConfigService.isGroceryPlatform
-                  ? 'OTP Verified! Please fill in your Store Details.'
-                  : 'OTP Verified! Please fill in your Partner Details.',
-            ),
-            backgroundColor: AppTheme.primaryGreen),
-      );
+      if (!mounted) return;
+      final resData = jsonDecode(response.body);
+      if (response.statusCode == 200) {
+        final regToken = (resData['token'] ?? resData['authToken'] ?? '').toString();
+        setState(() {
+          _isLoading = false;
+          if (regToken.isNotEmpty) _verifiedRegisterToken = regToken;
+          _currentMode = AuthMode.restaurantDetails;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text(
+                PlatformConfigService.isGroceryPlatform
+                    ? 'OTP Verified! Please fill in your Store Details.'
+                    : 'OTP Verified! Please fill in your Partner Details.',
+              ),
+              backgroundColor: AppTheme.primaryGreen),
+        );
+      } else {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text(resData['message']?.toString() ?? 'Invalid or expired OTP'),
+              backgroundColor: Colors.red),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Network error verifying OTP: $e'), backgroundColor: Colors.red),
+        );
+      }
     }
   }
 
@@ -649,68 +701,41 @@ class _LoginScreenState extends State<LoginScreen> {
     return [];
   }
 
-  void _showMapLocationPickerModal() {
+  Future<void> _showMapLocationPickerModal() async {
     final searchCtrl = TextEditingController();
     List<Map<String, dynamic>> searchResults = [];
     bool isSearching = false;
     double tempLat =
-        double.tryParse(_latitudeController.text.trim()) ?? 28.2478;
+        double.tryParse(_latitudeController.text.trim()) ?? 0.0;
     double tempLng =
-        double.tryParse(_longitudeController.text.trim()) ?? 77.0624;
-    String tempAddress = _addressController.text.trim().isNotEmpty
-        ? _addressController.text.trim()
-        : 'Subhash Chowk, Sohna, Haryana';
-    String tempArea = _areaController.text.trim().isNotEmpty
-        ? _areaController.text.trim()
-        : 'Subhash Chowk';
-    String tempCity = _cityController.text.trim().isNotEmpty
-        ? _cityController.text.trim()
-        : 'Sohna';
+        double.tryParse(_longitudeController.text.trim()) ?? 0.0;
+    String tempAddress = _addressController.text.trim();
+    String tempArea = _areaController.text.trim();
+    String tempCity = _cityController.text.trim();
 
-    final popularLandmarks = [
-      {
-        'title': 'Subhash Chowk, Sohna',
-        'area': 'Subhash Chowk',
-        'city': 'Sohna',
-        'lat': 28.2478,
-        'lng': 77.0624
-      },
-      {
-        'title': 'Main Market, Sohna',
-        'area': 'Main Market',
-        'city': 'Sohna',
-        'lat': 28.2492,
-        'lng': 77.0645
-      },
-      {
-        'title': 'Sohna Bus Stand',
-        'area': 'Bus Stand Road',
-        'city': 'Sohna',
-        'lat': 28.2465,
-        'lng': 77.0601
-      },
-      {
-        'title': 'Damdama Lake Road, Sohna',
-        'area': 'Damdama Road',
-        'city': 'Sohna',
-        'lat': 28.2612,
-        'lng': 77.0850
-      },
-      {
-        'title': 'DLF Cyber City, Gurugram',
-        'area': 'Cyber City',
-        'city': 'Gurugram',
-        'lat': 28.4950,
-        'lng': 77.0895
-      },
-      {
-        'title': 'Sector 48, Sohna Road, Gurugram',
-        'area': 'Sector 48',
-        'city': 'Gurugram',
-        'lat': 28.4180,
-        'lng': 77.0425
-      },
-    ];
+    List<Map<String, dynamic>> popularLandmarks = [];
+    try {
+      final saRes = await http
+          .get(Uri.parse('${ApiConstants.baseUrl}/service-areas/active'))
+          .timeout(const Duration(seconds: 6));
+      if (saRes.statusCode == 200) {
+        final saJson = jsonDecode(saRes.body);
+        final areas = saJson['areas'] as List? ?? [];
+        popularLandmarks = areas
+            .where((a) => a is Map && a['coordinates'] is Map)
+            .take(8)
+            .map<Map<String, dynamic>>((a) => {
+                  'title': '${a['zone'] ?? a['city'] ?? ''}, ${a['city'] ?? ''}',
+                  'area': a['zone']?.toString() ?? '',
+                  'city': a['city']?.toString() ?? '',
+                  'lat': (a['coordinates']['lat'] as num?)?.toDouble() ?? 0.0,
+                  'lng': (a['coordinates']['lng'] as num?)?.toDouble() ?? 0.0,
+                })
+            .where((a) => (a['lat'] as double) != 0.0 && (a['lng'] as double) != 0.0)
+            .toList();
+      }
+    } catch (_) {}
+    if (!mounted) return;
 
     showModalBottomSheet(
       context: context,
@@ -930,14 +955,15 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
 
-                  // Quick Landmark Chips
+                  // Quick Service Area Chips (loaded dynamically from Admin Service Areas)
+                  if (popularLandmarks.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Quick Popular Landmarks:',
+                          'Active Service Areas:',
                           style: GoogleFonts.poppins(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
@@ -1483,14 +1509,20 @@ class _LoginScreenState extends State<LoginScreen> {
             'file': _uploadedGstDocData ?? _uploadedGstDoc ?? '',
           },
         },
+        'timing': _daysSchedule,
         'operationalHours': _daysSchedule,
         'menuItems': _addedMenuItems,
       };
 
+      final applyHeaders = <String, String>{'Content-Type': 'application/json'};
+      if (_verifiedRegisterToken.isNotEmpty) {
+        applyHeaders['Authorization'] = 'Bearer $_verifiedRegisterToken';
+      }
+
       final response = await http
           .post(
             Uri.parse(ApiConstants.restaurantApply),
-            headers: {'Content-Type': 'application/json'},
+            headers: applyHeaders,
             body: jsonEncode(payload),
           )
           .timeout(const Duration(seconds: 45));
@@ -1607,14 +1639,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
       if (response.statusCode == 200) {
         final resData = jsonDecode(response.body);
-        if (resData['testOtp'] != null) {
-          final testOtp = resData['testOtp'].toString();
-          for (int i = 0;
-              i < testOtp.length && i < _loginOtpControllers.length;
-              i++) {
-            _loginOtpControllers[i].text = testOtp[i];
-          }
-        }
         if (mounted) {
           setState(() {
             _isLoading = false;
@@ -1735,6 +1759,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
           if (!hasRestaurant) {
             // New Store Partner -> Go to onboarding
+            if (token.isNotEmpty) _verifiedRegisterToken = token;
             _regMobileController.text = phone;
             setState(() => _currentMode = AuthMode.restaurantDetails);
             ScaffoldMessenger.of(context).showSnackBar(
@@ -5274,7 +5299,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               const SizedBox(height: 6),
                               _buildCustomTextField(
                                 controller: _cityController,
-                                hintText: 'e.g. Sohna',
+                                hintText: 'e.g. Noida / New Delhi',
                               ),
                             ],
                           ),

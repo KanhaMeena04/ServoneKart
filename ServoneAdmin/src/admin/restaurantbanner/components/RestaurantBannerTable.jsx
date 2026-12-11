@@ -96,12 +96,20 @@ const RestaurantBannerTable = () => {
           <TableBody>
             {bannerList.map((row, index) => {
               const isOfferCard = row.placement === 'offer_card' || row.type === 'offer_card';
+              const isPromoSlider = row.placement === 'promo' || row.type === 'promo';
               return (
                 <TableRow key={row._id} hover className="transition-colors">
                   <TableCell className="text-xs text-gray-500 font-mono">{index + 1}</TableCell>
 
                   <TableCell>
-                    {isOfferCard ? (
+                    {isPromoSlider ? (
+                      <Chip
+                        icon={<ViewCarousel style={{ fontSize: 14 }} />}
+                        label="Promo Carousel"
+                        size="small"
+                        className="bg-purple-50 text-purple-700 font-bold text-[10px] border border-purple-200"
+                      />
+                    ) : isOfferCard ? (
                       <Chip
                         icon={<ViewWeek style={{ fontSize: 14 }} />}
                         label="Offer Card (3-Col)"

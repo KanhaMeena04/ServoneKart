@@ -3,81 +3,16 @@ const City = require('../models/City');
 const ServiceArea = require('../models/ServiceArea');
 const { getPaginationParams } = require('../utils/pagination');
 const { formatCityForUser } = require('../utils/responseFormatter');
-
-const HARYANA_CITIES = [
-  'Sohna',
-  'Gurugram',
-  'Faridabad',
-  'Panipat',
-  'Ambala',
-  'Karnal',
-  'Hisar',
-  'Rohtak',
-  'Sonipat',
-  'Panchkula',
-  'Yamunanagar',
-  'Rewari',
-  'Bhiwani',
-  'Sirsa',
-  'Jind',
-  'Jhajjar',
-  'Kaithal',
-  'Kurukshetra',
-  'Charkhi Dadri',
-  'Fatehabad',
-  'Nuh',
-  'Palwal',
-  'Narnaul',
-  'Mahendragarh',
-  'Bahadurgarh',
-  'Hansi',
-  'Gohana',
-  'Mandi Dabwali',
-  'Tohana',
-  'Narwana',
-  'Kalka',
-  'Shahbad',
-  'Pehowa',
-  'Pinjore',
-  'Hodal',
-  'Hathin',
-  'Pataudi',
-  'Manesar',
-  'Ujina',
-  'Sangel'
-];
-
-const seedHaryanaCities = async () => {
-  try {
-    for (const cityName of HARYANA_CITIES) {
-      const existing = await City.findOne({
-        name: { $regex: new RegExp(`^${cityName.trim()}$`, 'i') }
-      });
-      if (!existing) {
-        await City.create({
-          name: cityName.trim(),
-          state: 'Haryana',
-          country: 'India',
-          isActive: true,
-          isDefault: cityName.trim() === 'Sohna'
-        });
-      } else if (!existing.state) {
-        existing.state = 'Haryana';
-        await existing.save();
-      }
-    }
-  } catch (err) {
-    console.error('Error seeding Haryana cities:', err.message);
-  }
-};
+const socketService = require('../services/socketService');
 
 exports.addCity = async (req, res) => {
   try {
-    const { name, country, state = 'Haryana', isActive = true, isDefault = false, meta } = req.body;
+    const { name, country = 'India', state = '', isActive = true, isDefault = false, meta } = req.body;
     if (isDefault) {
       await City.updateMany({ country }, { $set: { isDefault: false } });
     }
     const city = await City.create({ name, country, state, isActive, isDefault, meta });
+    try { socketService.emitToAll('serviceAreasUpdated', { city }); } catch (_) {}
     res.status(201).json({ message: 'City created', city });
   } catch (error) {
     if (error.code === 11000) return res.status(400).json({ message: 'City already exists for this country' });
@@ -87,8 +22,6 @@ exports.addCity = async (req, res) => {
 
 exports.getAllCitiesAdmin = async (req, res) => {
   try {
-    await seedHaryanaCities();
-    
     // Fetch active service areas to connect city list with Service Areas
     const activeServiceAreas = await ServiceArea.find({ isServiceActive: true }).select('city state zone pincode');
     const activeCitySet = new Set(
@@ -124,13 +57,13 @@ exports.getAllCitiesAdmin = async (req, res) => {
       return {
         _id: c._id,
         name: c.name,
-        state: c.state || 'Haryana',
+        state: c.state || '',
         country: c.country || 'India',
         isActive: c.isActive !== false,
         isDefault: c.isDefault || false,
         isServiceAvailable,
         serviceStatusLabel: isServiceAvailable ? 'Services Available' : 'Service Not Available',
-        displayName: isServiceAvailable ? `${c.name} 📍 (Services Available)` : c.name,
+        displayName: isServiceAvailable ? `${c.name} (Services Available)` : c.name,
         zones: c.zones || []
       };
     });
@@ -144,13 +77,13 @@ exports.getAllCitiesAdmin = async (req, res) => {
         formattedCities.push({
           _id: sa._id,
           name: sa.city,
-          state: sa.state || 'Haryana',
+          state: sa.state || '',
           country: 'India',
           isActive: true,
           isDefault: false,
           isServiceAvailable: true,
           serviceStatusLabel: 'Services Available',
-          displayName: `${sa.city} 📍 (Services Available)`,
+          displayName: `${sa.city} (Services Available)`,
           zones: []
         });
       }
@@ -191,6 +124,7 @@ exports.updateCity = async (req, res) => {
     if (isDefault) await City.updateMany({ country }, { $set: { isDefault: false } });
     const updated = await City.findByIdAndUpdate(req.params.id, { name, country, state, isActive, isDefault, meta }, { new: true, runValidators: true });
     if (!updated) return res.status(404).json({ message: 'City not found' });
+    try { socketService.emitToAll('serviceAreasUpdated', { city: updated }); } catch (_) {}
     res.status(200).json({ message: 'City updated', city: updated });
   } catch (error) {
     if (error.code === 11000) return res.status(400).json({ message: 'City already exists for this country' });
@@ -202,6 +136,7 @@ exports.deleteCity = async (req, res) => {
   try {
     const deleted = await City.findByIdAndDelete(req.params.id);
     if (!deleted) return res.status(404).json({ message: 'City not found' });
+    try { socketService.emitToAll('serviceAreasUpdated', { deletedCityId: req.params.id }); } catch (_) {}
     res.status(200).json({ message: 'City deleted' });
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -210,8 +145,7 @@ exports.deleteCity = async (req, res) => {
 
 exports.getPublicCities = async (req, res) => {
   try {
-    await seedHaryanaCities();
-    const activeServiceAreas = await ServiceArea.find({ isServiceActive: true }).select('city state zone pincode');
+    const activeServiceAreas = await ServiceArea.find({ isServiceActive: true }).select('city state zone pincode coordinates');
     const activeCitySet = new Set(
       activeServiceAreas
         .map(a => (a.city || '').trim().toLowerCase())
@@ -225,22 +159,52 @@ exports.getPublicCities = async (req, res) => {
     
     const formattedCities = cities.map(c => {
       const cityNameLower = (c.name || '').trim().toLowerCase();
+      const matchedAreas = activeServiceAreas.filter(
+        sa => (sa.city || '').trim().toLowerCase() === cityNameLower
+      );
       const isServiceAvailable = activeCitySet.has(cityNameLower) || 
         activeServiceAreas.some(sa => (sa.city || '').toLowerCase().includes(cityNameLower) || cityNameLower.includes((sa.city || '').toLowerCase()));
       
       return {
         _id: c._id,
         name: c.name,
-        state: c.state || 'Haryana',
+        state: c.state || matchedAreas[0]?.state || '',
         country: c.country || 'India',
         isActive: c.isActive,
         isDefault: c.isDefault,
         isServiceAvailable,
+        serviceAreaCount: matchedAreas.length,
+        areas: matchedAreas.map(a => ({ _id: a._id, zone: a.zone, pincode: a.pincode, coordinates: a.coordinates })),
         serviceStatusLabel: isServiceAvailable ? 'Services Available' : 'Service Not Available',
-        displayName: isServiceAvailable ? `${c.name} 📍 (Services Available)` : c.name,
+        displayName: isServiceAvailable ? `${c.name} (Services Available)` : c.name,
         zones: c.zones || []
       };
     });
+
+    // Also include active ServiceArea cities not explicitly duplicated in City model
+    for (const sa of activeServiceAreas) {
+      if (!sa.city) continue;
+      const saCityLower = sa.city.trim().toLowerCase();
+      if (!formattedCities.some(f => f.name.trim().toLowerCase() === saCityLower)) {
+        const matchedAreas = activeServiceAreas.filter(
+          a => (a.city || '').trim().toLowerCase() === saCityLower
+        );
+        formattedCities.push({
+          _id: sa._id,
+          name: sa.city,
+          state: sa.state || '',
+          country: 'India',
+          isActive: true,
+          isDefault: false,
+          isServiceAvailable: true,
+          serviceAreaCount: matchedAreas.length,
+          areas: matchedAreas.map(a => ({ _id: a._id, zone: a.zone, pincode: a.pincode, coordinates: a.coordinates })),
+          serviceStatusLabel: 'Services Available',
+          displayName: `${sa.city} (Services Available)`,
+          zones: []
+        });
+      }
+    }
 
     formattedCities.sort((a, b) => {
       if (a.isServiceAvailable && !b.isServiceAvailable) return -1;

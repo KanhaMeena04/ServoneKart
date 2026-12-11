@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const axios = require('axios');
 const ServiceArea = require('../models/ServiceArea');
+const socketService = require('../services/socketService');
 const { protect, admin } = require('../middleware/authMiddleware');
 
 // Public/Admin: Search Location (Geocoding Proxy)
@@ -18,10 +19,10 @@ router.get('/search-location', async (req, res) => {
     
     const results = (response.data || []).map((item) => {
       const addr = item.address || {};
-      const state = addr.state || addr.region || 'Madhya Pradesh';
-      const district = addr.state_district || addr.county || addr.city_district || addr.city || 'Indore';
-      const city = addr.city || addr.town || addr.village || addr.suburb || addr.municipality || 'Indore';
-      const zone = addr.suburb || addr.neighbourhood || addr.residential || addr.road || addr.quarter || (item.display_name ? item.display_name.split(',')[0] : 'Vijay Nagar');
+      const state = addr.state || addr.region || '';
+      const district = addr.state_district || addr.county || addr.city_district || addr.city || '';
+      const city = addr.city || addr.town || addr.village || addr.suburb || addr.municipality || '';
+      const zone = addr.suburb || addr.neighbourhood || addr.residential || addr.road || addr.quarter || (item.display_name ? item.display_name.split(',')[0] : '');
       const pincode = addr.postcode || '';
       
       return {
@@ -220,7 +221,7 @@ router.get('/', async (req, res) => {
 });
 
 // Admin: Add service area
-router.post('/', async (req, res) => {
+router.post('/', protect, admin, async (req, res) => {
   try {
     const { state, district, city, zone, village, pincode, deliveryRadiusKm, baseDeliveryFee, minimumOrderValue, peakCharge, lat, lng, coordinates } = req.body;
     if (!state || !district || !city || !zone || !pincode) {
@@ -249,6 +250,7 @@ router.post('/', async (req, res) => {
         existing.coordinates = { lat: areaLat, lng: areaLng };
       }
       await existing.save();
+      try { socketService.emitToAll('serviceAreasUpdated', { area: existing }); } catch (_) {}
       return res.status(200).json({ success: true, message: 'Service area updated successfully', area: existing });
     }
 
@@ -268,6 +270,7 @@ router.post('/', async (req, res) => {
       createdBy: req.user ? req.user._id : null
     });
     await area.save();
+    try { socketService.emitToAll('serviceAreasUpdated', { area }); } catch (_) {}
     res.status(201).json({ success: true, message: 'Service area created successfully', area });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });
@@ -275,7 +278,7 @@ router.post('/', async (req, res) => {
 });
 
 // Admin: Update service area
-router.put('/:id', async (req, res) => {
+router.put('/:id', protect, admin, async (req, res) => {
   try {
     const updateData = { ...req.body };
     if (req.body.lat !== undefined && req.body.lng !== undefined) {
@@ -283,6 +286,7 @@ router.put('/:id', async (req, res) => {
     }
     const area = await ServiceArea.findByIdAndUpdate(req.params.id, updateData, { new: true });
     if (!area) return res.status(404).json({ success: false, message: 'Service area not found' });
+    try { socketService.emitToAll('serviceAreasUpdated', { area }); } catch (_) {}
     res.json({ success: true, message: 'Service area updated successfully', area });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });
@@ -290,12 +294,13 @@ router.put('/:id', async (req, res) => {
 });
 
 // Admin: Toggle service area active switch
-router.patch('/:id/toggle', async (req, res) => {
+router.patch('/:id/toggle', protect, admin, async (req, res) => {
   try {
     const area = await ServiceArea.findById(req.params.id);
     if (!area) return res.status(404).json({ success: false, message: 'Service area not found' });
     area.isServiceActive = !area.isServiceActive;
     await area.save();
+    try { socketService.emitToAll('serviceAreasUpdated', { area }); } catch (_) {}
     res.json({ success: true, message: `Service area ${area.isServiceActive ? 'activated' : 'deactivated'}`, area });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -303,10 +308,11 @@ router.patch('/:id/toggle', async (req, res) => {
 });
 
 // Admin: Delete service area
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', protect, admin, async (req, res) => {
   try {
     const area = await ServiceArea.findByIdAndDelete(req.params.id);
     if (!area) return res.status(404).json({ success: false, message: 'Service area not found' });
+    try { socketService.emitToAll('serviceAreasUpdated', { deletedId: req.params.id }); } catch (_) {}
     res.json({ success: true, message: 'Service area deleted successfully' });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });

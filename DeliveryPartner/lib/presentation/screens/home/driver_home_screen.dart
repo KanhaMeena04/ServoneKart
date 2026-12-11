@@ -1,9 +1,11 @@
 import 'dart:io';
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../../data/models/user_models.dart';
 import '../../../data/services/api_service.dart';
 import '../../../data/services/notification_service.dart';
@@ -142,7 +144,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> with SingleTickerPr
              final String updatedAt = activeOrder['updatedAt'] ?? '';
              if (orderId != null) {
                _processedOrders.add('${orderId}_$updatedAt');
-               context.read<DriverBloc>().add(DeclineOrder(orderId: orderId));
+               context.read<DriverBloc>().add(DeclineOrder(orderId: orderId, reason: 'Request timed out'));
              }
           }
           setState(() => _showIncomingOrder = false);
@@ -437,7 +439,11 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> with SingleTickerPr
     if (authState is Authenticated) {
       user = authState.user;
     }
-    context.read<DriverBloc>().add(MarkReachedStore(currentUser: user));
+    final activeState = context.read<DriverBloc>().state;
+    final activeOrderId = activeState.orders.isNotEmpty
+        ? (activeState.orders.first['_id'] ?? activeState.orders.first['orderId'] ?? '').toString()
+        : null;
+    context.read<DriverBloc>().add(MarkReachedStore(currentUser: user, orderId: activeOrderId));
   }
 
   void _playOrderRingtone() async {
@@ -1320,7 +1326,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> with SingleTickerPr
                           final String updatedAt = activeOrder['updatedAt'] ?? '';
                           if (orderId != null) {
                             _processedOrders.add('${orderId}_$updatedAt');
-                            context.read<DriverBloc>().add(DeclineOrder(orderId: orderId));
+                            context.read<DriverBloc>().add(DeclineOrder(orderId: orderId, reason: 'Declined by rider'));
                           }
                           _timerController.stop();
                           setState(() => _showIncomingOrder = false);
@@ -1471,7 +1477,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> with SingleTickerPr
                 _stopOrderRingtone();
                 if (orderId != null) {
                   _processedOrders.add(processKey!);
-                  context.read<DriverBloc>().add(DeclineOrder(orderId: orderId));
+                  context.read<DriverBloc>().add(DeclineOrder(orderId: orderId, reason: 'Declined by rider'));
                 }
                 _timerController.stop();
                 setState(() => _showIncomingOrder = false);
@@ -1775,13 +1781,16 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> with SingleTickerPr
     return BlocBuilder<DriverBloc, DriverState>(
       builder: (context, state) {
         final summary = state.summaryData;
-        final earningsVal = summary?['earnings'] ?? 0;
-        final ordersVal = summary?['orders_completed'] ?? 0;
+        final earningsVal = summary?['todayEarnings'] ?? summary?['earnings'] ?? 0;
+        final ordersVal = summary?['completedOrders'] ?? summary?['orders_completed'] ?? 0;
         final secondsVal = summary?['ride_time_seconds'] ?? 0;
+        final activeHoursApi = summary?['activeHours'];
 
         final String earnings = '₹${(earningsVal as num).toDouble().toStringAsFixed(2)}';
         final String orders = ordersVal.toString();
-        final double hoursVal = (secondsVal as num) / 3600.0;
+        final double hoursVal = activeHoursApi != null
+            ? (activeHoursApi as num).toDouble()
+            : ((secondsVal as num) / 3600.0);
         final String hours = '${hoursVal.toStringAsFixed(1)}h';
 
         return Container(
@@ -2623,6 +2632,22 @@ class _InlineDeliveryOtpFormState extends State<InlineDeliveryOtpForm> {
   
   final TextEditingController _otpController = TextEditingController();
   bool _isSendingOtp = false;
+  String? _proofImageDataUri;
+  bool _hasProofPhoto = false;
+
+  Future<void> _pickProofPhoto() async {
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(source: ImageSource.camera, imageQuality: 70);
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _proofImageDataUri = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+        _hasProofPhoto = true;
+      });
+    } catch (_) {}
+  }
 
   void _sendOtp() async {
     setState(() => _isSendingOtp = true);
@@ -2655,6 +2680,7 @@ class _InlineDeliveryOtpFormState extends State<InlineDeliveryOtpForm> {
         orderId: widget.order['_id'] ?? '',
         status: 'delivered',
         otp: code,
+        proofImage: _proofImageDataUri,
       ),
     );
   }
@@ -2698,6 +2724,23 @@ class _InlineDeliveryOtpFormState extends State<InlineDeliveryOtpForm> {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: _pickProofPhoto,
+            icon: Icon(
+              _hasProofPhoto ? Icons.check_circle : Icons.camera_alt_outlined,
+              size: 16,
+              color: _hasProofPhoto ? Colors.green[700] : primaryGreen,
+            ),
+            label: Text(
+              _hasProofPhoto ? 'Delivery Photo Attached (Tap to retake)' : 'Attach Proof of Delivery Photo (Optional)',
+              style: TextStyle(fontSize: 12, color: _hasProofPhoto ? Colors.green[700] : primaryGreen),
+            ),
+            style: OutlinedButton.styleFrom(
+              side: BorderSide(color: _hasProofPhoto ? Colors.green : primaryGreen.withValues(alpha: 0.4)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
           ),
           const SizedBox(height: 12),
           Row(

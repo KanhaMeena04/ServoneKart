@@ -16,9 +16,11 @@ class LocationProvider extends ChangeNotifier {
   bool _isServiceable = true;
   String _serviceabilityMessage = '';
   Map<String, dynamic>? _serviceArea;
+  List<String> _activeAreas = [];
 
   LocationProvider() {
     _loadSavedLocation();
+    fetchActiveAreas();
   }
 
   String get location => _location;
@@ -27,6 +29,35 @@ class LocationProvider extends ChangeNotifier {
   bool get isServiceable => _isServiceable;
   String get serviceabilityMessage => _serviceabilityMessage;
   Map<String, dynamic>? get serviceArea => _serviceArea;
+  List<String> get activeAreas => _activeAreas;
+
+  Future<void> fetchActiveAreas() async {
+    try {
+      final url = Uri.parse('${RestaurantApiService.apiBaseUrl}/service-areas/active');
+      final response = await http.get(url).timeout(const Duration(seconds: 6));
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        final areas = data['areas'] as List? ?? [];
+        final formatted = <String>[];
+        for (final a in areas) {
+          if (a is Map) {
+            final zone = (a['zone'] ?? '').toString().trim();
+            final city = (a['city'] ?? '').toString().trim();
+            final label = [zone, city].where((s) => s.isNotEmpty).join(', ');
+            if (label.isNotEmpty && !formatted.contains(label)) {
+              formatted.add(label);
+            }
+          }
+        }
+        if (formatted.isNotEmpty) {
+          _activeAreas = formatted;
+          notifyListeners();
+        }
+      }
+    } catch (e) {
+      debugPrint('Error fetching active service areas: $e');
+    }
+  }
 
   bool isFarFromDeviceLocation(String newLoc) {
     if (deviceLat != null && lat != null) {
@@ -47,7 +78,7 @@ class LocationProvider extends ChangeNotifier {
 
       if (savedLoc != null && savedLoc.isNotEmpty) {
         _location = savedLoc;
-        _subAddress = savedSub ?? 'Madhya Pradesh, India';
+        _subAddress = savedSub ?? '';
         if (savedLat != null && savedLng != null) {
           lat = savedLat;
           lng = savedLng;
@@ -79,7 +110,7 @@ class LocationProvider extends ChangeNotifier {
     if (subAddress != null && subAddress.isNotEmpty) {
       _subAddress = subAddress;
     } else {
-      _subAddress = 'Madhya Pradesh, India';
+      _subAddress = '';
     }
 
     if (latitude != null && longitude != null) {

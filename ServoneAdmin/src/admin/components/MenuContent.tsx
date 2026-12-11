@@ -206,8 +206,21 @@ export const menuItems: MenuItemType[] = [
   { text: 'Service Areas & Hubs', icon: <LocationCity />, path: '/service-areas', permission: 'City' },
   { text: 'Dark Store Self Pickup', icon: <Storefront />, path: '/self-pickup-control', permission: 'SiteSettings' },
   { text: 'Order Timings & Cancellation', icon: <Schedule />, path: '/order-timing-control', permission: 'SiteSettings' },
+  { text: 'Documents & Compliance', icon: <Security />, path: '/documents', permission: 'SiteSettings' },
   { text: 'App CMS', icon: <Article />, path: '/user-app-cms', permission: 'CMSControlTower' },
-  { text: 'Reports & Analytics', icon: <BarChart />, path: '/profit-loss-report', permission: 'Reports' },
+  {
+    text: 'Reports & Analytics',
+    icon: <BarChart />,
+    permission: 'Reports',
+    children: [
+      { text: 'Profit & Loss Report', path: '/profit-loss-report' },
+      { text: 'Orders Report', path: '/order-report' },
+      { text: 'Merchant Report', path: '/restaurant-report' },
+      { text: 'Delivery Fleet Report', path: '/delivery-report' },
+      { text: 'Top Customers Report', path: '/top-user-report' },
+      { text: 'Wallet Report', path: '/wallet-report' },
+    ]
+  },
 
   { text: 'Feature Flags', icon: <Flag />, path: '/feature-flags', permission: 'RuleEngine' },
 
@@ -221,6 +234,7 @@ export const menuItems: MenuItemType[] = [
       { text: 'Delivery Partner Rules', path: '/rider-earnings-control' },
       { text: 'Dark Store & Mart Rules', path: '/self-pickup-control' },
       { text: 'Refund Rules', path: '/payment-reconciliation' },
+      { text: 'Site, Tax & Payment Settings', path: '/setting' },
     ]
   },
 
@@ -230,6 +244,7 @@ export const menuItems: MenuItemType[] = [
     permission: 'RuleEngine',
     children: [
       { text: 'Staff Roles', path: '/role' },
+      { text: 'Staff Members', path: '/staff' },
       { text: 'RBAC Permission Matrix', path: '/admin/roles/matrix' },
     ]
   },

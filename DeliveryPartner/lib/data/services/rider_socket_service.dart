@@ -53,6 +53,7 @@ class RiderSocketService {
       }
 
       for (final evt in const [
+        'rider:new_order_request',
         'order:available',
         'order:assigned',
         'order:new_request',

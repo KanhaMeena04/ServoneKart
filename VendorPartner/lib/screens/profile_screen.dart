@@ -13,6 +13,7 @@ import '../services/restaurant_auth_service.dart';
 import 'restaurant_dashboard_screen.dart';
 import 'order_history_screen.dart';
 import 'menu_management_screen.dart';
+import 'vendor_offers_screen.dart';
 import 'restaurant_profile_screen.dart';
 import 'order_management_settings_screen.dart';
 import 'notification_settings_screen.dart';
@@ -452,6 +453,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ? 'Add or edit grocery products, stock & prices'
                 : 'Add or edit items and prices',
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MenuManagementScreen())),
+          );
+          addTile(
+            icon: Icons.local_offer_outlined,
+            title: 'Offers & Discounts',
+            subtitle: 'Create & manage store promocodes and discounts',
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VendorOffersScreen())),
           );
         }
         if (RestaurantAuthService.hasPermission('orders')) {

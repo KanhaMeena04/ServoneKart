@@ -57,16 +57,21 @@ class AuthService {
     try {
       final prefs = await SharedPreferences.getInstance();
       final refreshToken = prefs.getString(_refreshTokenKey);
-      if (refreshToken == null || refreshToken.isEmpty) return false;
+      final currentToken = prefs.getString(_tokenKey);
+      if ((refreshToken == null || refreshToken.isEmpty) && (currentToken == null || currentToken.isEmpty)) {
+        return false;
+      }
 
       final response = await http
           .post(
             Uri.parse(ApiConstants.refreshToken),
-            headers: const {
+            headers: {
               'Content-Type': 'application/json',
               'Accept': 'application/json',
+              if (currentToken != null && currentToken.isNotEmpty)
+                'Authorization': 'Bearer $currentToken',
             },
-            body: jsonEncode({'refreshToken': refreshToken}),
+            body: jsonEncode({'refreshToken': refreshToken ?? currentToken}),
           )
           .timeout(const Duration(seconds: 10));
 

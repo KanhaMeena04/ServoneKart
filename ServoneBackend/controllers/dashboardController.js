@@ -6,10 +6,14 @@ exports.getOverview = async (req, res) => {
   try {
     const Product = require("../models/Product");
     const FinancialResetHistory = require("../models/FinancialResetHistory");
+    const AdminSetting = require("../models/AdminSetting");
 
-    // Check if there is an active financial reset timestamp
-    const lastReset = await FinancialResetHistory.findOne({}).sort({ resetAt: -1 }).lean();
+    const [lastReset, sysSettings] = await Promise.all([
+      FinancialResetHistory.findOne({}).sort({ resetAt: -1 }).lean(),
+      AdminSetting.findOne({}).select("monthlyGmvTarget").lean(),
+    ]);
     const lastResetAt = lastReset ? new Date(lastReset.resetAt) : null;
+    const monthlyTarget = Number(sysSettings?.monthlyGmvTarget || 500000);
 
     const [
       totalUsers,
@@ -169,6 +173,106 @@ exports.getOverview = async (req, res) => {
       const row = monthlyAgg.find((m) => m._id === key);
       salesSeries.push({ month: label, orders: row ? row.orders : 0 });
     }
+
+    // Daily Series (Last 7 Days)
+    const dailyStart = new Date();
+    dailyStart.setDate(dailyStart.getDate() - 6);
+    dailyStart.setHours(0, 0, 0, 0);
+    const dailyAgg = await Order.aggregate([
+      { $match: { createdAt: { $gte: dailyStart } } },
+      {
+        $group: {
+          _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
+          orders: { $sum: 1 },
+          gmv: { $sum: { $ifNull: ["$totalAmount", 0] } },
+        },
+      },
+    ]);
+    const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const dailySeries = [];
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(dailyStart);
+      d.setDate(dailyStart.getDate() + i);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const row = dailyAgg.find((r) => r._id === key);
+      dailySeries.push({ label: dayNames[d.getDay()], orders: row ? row.orders : 0, gmv: Number((row?.gmv || 0).toFixed(2)) });
+    }
+
+    // Weekly Series (Last 8 Weeks)
+    const weeklyStart = new Date();
+    weeklyStart.setDate(weeklyStart.getDate() - 55);
+    weeklyStart.setHours(0, 0, 0, 0);
+    const weeklyRaw = await Order.find({ createdAt: { $gte: weeklyStart } }).select("createdAt totalAmount").lean();
+    const weeklySeries = [];
+    for (let w = 0; w < 8; w++) {
+      const wStart = new Date(weeklyStart);
+      wStart.setDate(weeklyStart.getDate() + w * 7);
+      const wEnd = new Date(wStart);
+      wEnd.setDate(wStart.getDate() + 7);
+      const slice = weeklyRaw.filter((o) => {
+        const t = new Date(o.createdAt);
+        return t >= wStart && t < wEnd;
+      });
+      const gmv = slice.reduce((sum, o) => sum + Number(o.totalAmount || 0), 0);
+      weeklySeries.push({ label: `Wk ${w + 1}`, orders: slice.length, gmv: Number(gmv.toFixed(2)) });
+    }
+
+    // Yearly Series (Last 5 Years)
+    const curYear = new Date().getFullYear();
+    const yearStart = new Date(curYear - 4, 0, 1);
+    const yearlyAgg = await Order.aggregate([
+      { $match: { createdAt: { $gte: yearStart } } },
+      {
+        $group: {
+          _id: { $year: "$createdAt" },
+          orders: { $sum: 1 },
+          gmv: { $sum: { $ifNull: ["$totalAmount", 0] } },
+        },
+      },
+    ]);
+    const yearlySeries = [];
+    for (let y = curYear - 4; y <= curYear; y++) {
+      const row = yearlyAgg.find((r) => r._id === y);
+      yearlySeries.push({ label: String(y), orders: row ? row.orders : 0, gmv: Number((row?.gmv || 0).toFixed(2)) });
+    }
+
+    // Real Top Hubs / Cities from delivered/active orders & restaurants
+    const hubsAgg = await Order.aggregate([
+      { $match: { restaurant: { $ne: null } } },
+      { $group: { _id: "$restaurant", orders: { $sum: 1 }, revenue: { $sum: { $ifNull: ["$totalAmount", 0] } } } },
+      { $sort: { orders: -1 } },
+      { $limit: 25 }
+    ]);
+    const hubRestDocs = await Restaurant.find({ _id: { $in: hubsAgg.map((h) => h._id) } })
+      .select("_id area city name").lean();
+    const hubMap = new Map();
+    const hubRestLookup = new Map(hubRestDocs.map((r) => [String(r._id), r]));
+    hubsAgg.forEach((h) => {
+      const r = hubRestLookup.get(String(h._id));
+      const label = [r?.area, r?.city].filter(Boolean).join(", ") || (typeof r?.name === "string" ? r.name : r?.name?.en) || "Central Hub";
+      const prev = hubMap.get(label) || { name: label, orders: 0, revenue: 0 };
+      prev.orders += h.orders || 0;
+      prev.revenue += h.revenue || 0;
+      hubMap.set(label, prev);
+    });
+    const topHubs = Array.from(hubMap.values())
+      .sort((a, b) => b.orders - a.orders)
+      .slice(0, 5)
+      .map((h) => ({ name: h.name, orders: h.orders, revenue: Number(h.revenue.toFixed(2)) }));
+
+    // Real SLA Metrics from delivered orders
+    const deliveredDocs = await Order.find({ status: "delivered", deliveredAt: { $ne: null } })
+      .select("createdAt deliveredAt").sort({ deliveredAt: -1 }).limit(200).lean();
+    let avgDeliveryMins = 0;
+    let under30Count = 0;
+    if (deliveredDocs.length > 0) {
+      const minsList = deliveredDocs.map((d) => Math.max(1, (new Date(d.deliveredAt) - new Date(d.createdAt)) / 60000));
+      avgDeliveryMins = Number((minsList.reduce((a, b) => a + b, 0) / minsList.length).toFixed(1));
+      under30Count = minsList.filter((m) => m <= 30).length;
+    }
+    const totalResolved = ordersDelivered + ordersCancelled + ordersFailed;
+    const completionRate = totalResolved > 0 ? Number(((ordersDelivered / totalResolved) * 100).toFixed(1)) : 100;
+    const slaAdherence = deliveredDocs.length > 0 ? Number(((under30Count / deliveredDocs.length) * 100).toFixed(1)) : 100;
 
     function safeName(val, fallback = "") {
       if (val === null || val === undefined) return fallback;
@@ -353,7 +457,18 @@ exports.getOverview = async (req, res) => {
       totalDeliveryCommission: Number(Number(totalsRow.totalRiderEarning || 0).toFixed(2)),
 
       // Visual Series & Lists
+      monthlyTarget,
       salesSeries,
+      dailySeries,
+      weeklySeries,
+      yearlySeries,
+      topHubs,
+      slaMetrics: {
+        avgDeliveryMins,
+        completionRate,
+        slaAdherence,
+        totalSampledDeliveries: deliveredDocs.length,
+      },
       recentOrders,
       topRestaurants,
       topUsers,

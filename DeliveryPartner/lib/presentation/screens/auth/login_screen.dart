@@ -72,18 +72,6 @@ class _LoginScreenState extends State<LoginScreen> {
     if (_formKey.currentState!.validate()) {
       final phone = _phoneController.text.trim();
       context.read<AuthBloc>().add(SendOtpRequested(phone: phone));
-      setState(() {
-        _isOtpSent = true;
-      });
-      _startResendTimer();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('OTP sent to +91 $phone'),
-          backgroundColor: primaryGreen,
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 2),
-        ),
-      );
     }
   }
 
@@ -116,7 +104,7 @@ class _LoginScreenState extends State<LoginScreen> {
         color: const Color(0xFF1E1E1E),
       ),
       decoration: BoxDecoration(
-        color: const Color(0xFFF5FAF8),
+        color: const Color(0xFFF8FAFF),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Colors.grey.shade300, width: 1.2),
       ),
@@ -133,7 +121,20 @@ class _LoginScreenState extends State<LoginScreen> {
       backgroundColor: Colors.white,
       body: BlocListener<AuthBloc, AuthState>(
         listener: (context, state) {
-          if (state is Authenticated) {
+          if (state is OtpSent) {
+            setState(() {
+              _isOtpSent = true;
+            });
+            _startResendTimer();
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('OTP sent to +91 ${_phoneController.text.trim()}'),
+                backgroundColor: primaryGreen,
+                behavior: SnackBarBehavior.floating,
+                duration: const Duration(seconds: 2),
+              ),
+            );
+          } else if (state is Authenticated) {
             if (!state.user.isReturning) {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(

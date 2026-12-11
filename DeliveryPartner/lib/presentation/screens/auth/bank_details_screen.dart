@@ -194,7 +194,7 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
                 width: 65,
                 height: 65,
                 decoration: const BoxDecoration(
-                  color: Color(0xFFE8F5E9),
+                  color: Color(0xFFEFF6FF),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(Icons.check_circle_rounded, color: primaryGreen, size: 45),

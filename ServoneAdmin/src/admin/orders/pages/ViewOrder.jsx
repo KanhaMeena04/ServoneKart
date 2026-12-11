@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Typography,
   Button,
@@ -13,7 +13,11 @@ import {
   Divider,
   Chip,
   Tooltip,
+  Select,
+  MenuItem,
 } from "@mui/material";
+import axios from "axios";
+import { API_BASE_URL } from "../../../utils/utils";
 import {
   Person,
   Storefront,
@@ -152,6 +156,71 @@ const ViewOrder = () => {
   const navigate = useNavigate();
   const { order, loading, error, refetch } = useAdminOrderDetails(id);
   const [copied, setCopied] = useState(false);
+  const [riders, setRiders] = useState([]);
+  const [selectedRiderId, setSelectedRiderId] = useState("");
+  const [nextStatus, setNextStatus] = useState("");
+  const [actionBusy, setActionBusy] = useState(false);
+
+  useEffect(() => {
+    const token = localStorage.getItem("token") || localStorage.getItem("adminToken");
+    axios
+      .get(`${API_BASE_URL}/api/riders/admin/all`, {
+        params: { limit: 100 },
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        withCredentials: true,
+      })
+      .then((res) => {
+        const list = res.data?.riders || res.data?.data || (Array.isArray(res.data) ? res.data : []);
+        setRiders(list);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (order) {
+      setNextStatus(order.status || "placed");
+      setSelectedRiderId(order.rider?._id || order.rider || "");
+    }
+  }, [order]);
+
+  const handleAssignRider = async () => {
+    if (!selectedRiderId) return toast.error("Please select a rider first");
+    setActionBusy(true);
+    try {
+      const token = localStorage.getItem("token") || localStorage.getItem("adminToken");
+      await axios.put(
+        `${API_BASE_URL}/api/orders/admin/${order._id}/assign`,
+        { riderId: selectedRiderId },
+        { headers: token ? { Authorization: `Bearer ${token}` } : {}, withCredentials: true }
+      );
+      toast.success("Rider assigned to order!");
+      refetch();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Failed to assign rider");
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleUpdateOrderStatus = async (overrideStatus) => {
+    const targetStatus = overrideStatus || nextStatus;
+    if (!targetStatus) return;
+    setActionBusy(true);
+    try {
+      const token = localStorage.getItem("token") || localStorage.getItem("adminToken");
+      await axios.put(
+        `${API_BASE_URL}/api/orders/${order._id}/status`,
+        { status: targetStatus },
+        { headers: token ? { Authorization: `Bearer ${token}` } : {}, withCredentials: true }
+      );
+      toast.success(`Order status updated to ${targetStatus}`);
+      refetch();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Failed to update order status");
+    } finally {
+      setActionBusy(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -315,6 +384,59 @@ const ViewOrder = () => {
             }}
           >
             A4 Invoice
+          </Button>
+        </div>
+      </div>
+
+      <div className="mb-6 bg-white rounded-xl border border-blue-100 p-4 shadow-xs flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-xs font-extrabold uppercase tracking-wider text-gray-500">Admin Controls:</span>
+          <Select
+            size="small"
+            value={nextStatus}
+            onChange={(e) => setNextStatus(e.target.value)}
+            sx={{ minWidth: 160, fontSize: 13, bgcolor: "white" }}
+          >
+            {["placed", "accepted", "preparing", "ready", "assigned", "picked_up", "out_for_delivery", "delivered", "cancelled"].map((st) => (
+              <MenuItem key={st} value={st} sx={{ fontSize: 13 }}>
+                {st.replace(/_/g, " ").toUpperCase()}
+              </MenuItem>
+            ))}
+          </Select>
+          <Button
+            variant="contained"
+            size="small"
+            disabled={actionBusy}
+            onClick={() => handleUpdateOrderStatus()}
+            sx={{ bgcolor: BRAND_MAIN, textTransform: "none", fontWeight: 700, borderRadius: 2 }}
+          >
+            Update Status
+          </Button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <Select
+            size="small"
+            displayEmpty
+            value={selectedRiderId}
+            onChange={(e) => setSelectedRiderId(e.target.value)}
+            sx={{ minWidth: 210, fontSize: 13, bgcolor: "white" }}
+          >
+            <MenuItem value=""><em>Select Rider to Assign</em></MenuItem>
+            {riders.map((r) => (
+              <MenuItem key={r._id} value={r._id} sx={{ fontSize: 13 }}>
+                {r.name || r.user?.name || "Rider"} {r.isOnline ? "(Online)" : "(Offline)"}
+              </MenuItem>
+            ))}
+          </Select>
+          <Button
+            variant="outlined"
+            size="small"
+            disabled={actionBusy || !selectedRiderId}
+            onClick={handleAssignRider}
+            sx={{ borderColor: BRAND_MAIN, color: BRAND_MAIN, textTransform: "none", fontWeight: 700, borderRadius: 2 }}
+          >
+            Assign Rider
           </Button>
         </div>
       </div>

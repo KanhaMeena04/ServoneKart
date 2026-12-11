@@ -9,9 +9,10 @@ import {
   FormControlLabel,
   Radio,
   Typography,
-  Chip
+  Chip,
+  Switch
 } from '@mui/material';
-import { PhotoSizeSelectActual, ViewCarousel, ViewWeek, AutoAwesome } from '@mui/icons-material';
+import { PhotoSizeSelectActual, ViewCarousel, ViewWeek, AutoAwesome, Panorama } from '@mui/icons-material';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useRestaurantBanner } from '../../api/restaurantbanner.js';
 import { useRestaurantNameList } from '../../api/restaurant.js';
@@ -57,6 +58,7 @@ const EditRestaurantBannerForm = () => {
     buttonText: 'Shop Now',
     link: '/categories',
     bgGradient: 'from-[#002b80] via-[#0145F2] to-[#38bdf8]',
+    showTextOverlay: false,
     position: 1,
     restaurant: 'all',
     city: 'all',
@@ -83,13 +85,14 @@ const EditRestaurantBannerForm = () => {
         }
 
         setFormData({
-          placement: banner.placement || (banner.type === 'offer_card' ? 'offer_card' : 'hero'),
+          placement: banner.placement || (banner.type === 'offer_card' ? 'offer_card' : banner.type === 'promo' ? 'promo' : 'hero'),
           title: banner.title || '',
           subtitle: banner.subtitle || '',
           badge: banner.badge || '',
           buttonText: banner.buttonText || 'Shop Now',
           link: banner.link || '/categories',
           bgGradient: banner.bgGradient || 'from-[#002b80] via-[#0145F2] to-[#38bdf8]',
+          showTextOverlay: banner.showTextOverlay === true,
           position: banner.position || 1,
           restaurant: banner.restaurant?._id || banner.restaurant || 'all',
           city: banner.city?._id || banner.city || 'all',
@@ -105,7 +108,8 @@ const EditRestaurantBannerForm = () => {
       }
     };
     hydrate();
-  }, [id, state, getBannerById, navigate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, state]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -163,6 +167,7 @@ const EditRestaurantBannerForm = () => {
     payload.append('buttonText', formData.buttonText || 'Shop Now');
     payload.append('link', formData.link || '/categories');
     payload.append('bgGradient', formData.bgGradient || 'from-[#002b80] via-[#0145F2] to-[#38bdf8]');
+    payload.append('showTextOverlay', formData.showTextOverlay ? 'true' : 'false');
     payload.append('position', Number(formData.position) || 1);
     payload.append('city', formData.city || 'all');
     payload.append('isActive', formData.status === 'active');
@@ -229,11 +234,34 @@ const EditRestaurantBannerForm = () => {
                 name="placement"
                 value={formData.placement}
                 onChange={handleChange}
-                className="gap-4"
+                className="grid grid-cols-1 md:grid-cols-3 gap-3"
               >
                 <div
+                  onClick={() => setFormData(p => ({ ...p, placement: 'promo' }))}
+                  className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                    formData.placement === 'promo'
+                      ? 'border-[#0145F2] bg-white shadow-xs'
+                      : 'border-gray-200 bg-white/60 hover:border-gray-300'
+                  }`}
+                >
+                  <FormControlLabel
+                    value="promo"
+                    control={<Radio sx={{ color: '#0145F2', '&.Mui-checked': { color: '#0145F2' } }} />}
+                    label={
+                      <div className="ml-1">
+                        <div className="flex items-center gap-1.5 font-bold text-gray-900">
+                          <Panorama className="text-purple-600 text-xl" />
+                          <span>Promo Banner Carousel</span>
+                        </div>
+                        <p className="text-xs text-gray-500 mt-1">Homepage main auto-scrolling image slider above Shop by Category</p>
+                      </div>
+                    }
+                  />
+                </div>
+
+                <div
                   onClick={() => setFormData(p => ({ ...p, placement: 'hero' }))}
-                  className={`flex-1 p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                  className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${
                     formData.placement === 'hero'
                       ? 'border-[#0145F2] bg-white shadow-xs'
                       : 'border-gray-200 bg-white/60 hover:border-gray-300'
@@ -256,7 +284,7 @@ const EditRestaurantBannerForm = () => {
 
                 <div
                   onClick={() => setFormData(p => ({ ...p, placement: 'offer_card' }))}
-                  className={`flex-1 p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                  className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${
                     formData.placement === 'offer_card'
                       ? 'border-[#0145F2] bg-white shadow-xs'
                       : 'border-gray-200 bg-white/60 hover:border-gray-300'
@@ -487,6 +515,20 @@ const EditRestaurantBannerForm = () => {
                     placeholder="https://..."
                     className="w-full bg-white border border-gray-300 rounded-xl px-3 py-1.5 text-xs font-mono outline-none focus:border-[#0145F2]"
                   />
+
+                  {formData.placement === 'promo' && (
+                    <div className="mt-2 p-3 rounded-xl bg-purple-50/70 border border-purple-200 flex items-center justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-bold text-gray-800">Show Text &amp; Button Overlay on Banner</p>
+                        <p className="text-[11px] text-gray-500">Keep OFF if your banner image already includes text &amp; button design.</p>
+                      </div>
+                      <Switch
+                        checked={Boolean(formData.showTextOverlay)}
+                        onChange={(e) => setFormData(p => ({ ...p, showTextOverlay: e.target.checked }))}
+                        color="primary"
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -496,6 +538,32 @@ const EditRestaurantBannerForm = () => {
               <label className="text-xs font-extrabold text-gray-700 uppercase tracking-wider block mb-2">
                 Live Preview
               </label>
+              {formData.placement === 'promo' ? (
+                <div className="max-w-3xl mx-auto relative aspect-[4/1] rounded-2xl overflow-hidden bg-[#07162E] shadow-sm border border-blue-950/40 flex items-center">
+                  {preview ? (
+                    <img src={preview} alt="preview" className="w-full h-full object-cover object-center" />
+                  ) : (
+                    <div className="w-full h-full flex flex-col items-center justify-center text-white/50 text-xs gap-1">
+                      <PhotoSizeSelectActual className="text-4xl" />
+                      <span>Upload a 4:1 wide banner image</span>
+                    </div>
+                  )}
+                  {formData.showTextOverlay && (
+                    <div className="absolute inset-0 bg-gradient-to-r from-[#07162E]/90 via-[#07162E]/55 to-transparent p-6 flex flex-col justify-center items-start text-white">
+                      {formData.badge && (
+                        <span className="inline-block px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase bg-white/20 border border-white/30 mb-1">
+                          {formData.badge}
+                        </span>
+                      )}
+                      <h3 className="text-lg font-black leading-tight">{formData.title || 'Banner Title'}</h3>
+                      {formData.subtitle && <p className="text-xs text-white/85 line-clamp-1 mt-0.5">{formData.subtitle}</p>}
+                      <span className="mt-2 px-4 py-1 bg-emerald-500 text-white rounded-full font-bold text-xs">
+                        {formData.buttonText || 'Shop Now'}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              ) : (
               <div className={`w-full rounded-2xl overflow-hidden relative p-6 flex items-center justify-between min-h-[140px] bg-gradient-to-r ${formData.bgGradient} text-white shadow-sm`}>
                 <div className="max-w-[65%] space-y-1.5 z-10">
                   {formData.badge && (
@@ -521,6 +589,7 @@ const EditRestaurantBannerForm = () => {
                   )}
                 </div>
               </div>
+              )}
             </div>
 
             {/* Submit */}

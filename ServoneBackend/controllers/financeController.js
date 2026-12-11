@@ -36,7 +36,7 @@ exports.getFinanceDashboard = async (req, res) => {
         { $group: { _id: null, total: { $sum: '$amount' } } }
       ]),
       SettlementLedger.find(query).lean(),
-      RefundRequest.find({ ...query, status: 'approved' }).lean()
+      RefundRequest.find({ ...query, status: { $in: ['approved', 'processed'] } }).lean()
     ]);
 
     // Financial calculations
@@ -63,7 +63,7 @@ exports.getFinanceDashboard = async (req, res) => {
       restaurantPayable += (s.netPayable || s.restaurantEarning || 0);
     });
 
-    const totalRefunds = refundRequests.reduce((sum, r) => sum + (r.refundAmount || 0), 0);
+    const totalRefunds = refundRequests.reduce((sum, r) => sum + (r.refundAmount || r.amount || 0), 0);
     const platformBorneRefunds = refundRequests.reduce((sum, r) => sum + (r.platformLoss || 0), 0);
 
     const deliveryMargin = Math.max(0, customerDeliveryFees - riderEarnings);

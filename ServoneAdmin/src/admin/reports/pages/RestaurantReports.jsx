@@ -12,10 +12,10 @@ function RestaurantReports() {
   }, [fetchRestaurantReport]);
 
   const data = (reports || []).map(r => ({
-    name: typeof r.name === 'object' ? r.name.en || '-' : r.name || '-', // pick .en if object
-    rating: '⭐'.repeat(Math.round(r.rating || 0)),
+    name: typeof r.name === 'object' ? r.name.en || '-' : r.name || '-',
+    rating: r.rating ? '⭐'.repeat(Math.min(5, Math.max(1, Math.round(r.rating)))) : 'N/A',
     address: typeof r.address === 'object' ? r.address.en || '-' : r.address || '-',
-    orders: `₹${Number(r.totalOrders || 0).toFixed(2)}`,
+    orders: Number(r.totalOrders || 0),
     earnings: `₹${Number(r.totalEarnings || 0).toFixed(2)}`,
     payout: `₹${Number(r.payoutsCompleted || 0).toFixed(2)}`
   }));

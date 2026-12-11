@@ -30,6 +30,7 @@ import { usePlatform } from '../context/PlatformContext';
 import { useLocation } from '../context/LocationContext';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import socketService from '../services/socket';
 import { CATEGORIES, BEST_SELLERS, ALL_CATALOG_PRODUCTS } from '../data/groceryCatalog';
 
 // Quick-Commerce Mobile Category Groups (Matches Reference Screenshots 1 & 2)
@@ -71,20 +72,10 @@ const MOBILE_CATEGORY_GROUPS = [
   }
 ];
 
-const POPULAR_AREAS = [
-  { area: 'Scheme 54, Vijay Nagar', city: 'Indore', hub: 'Tricelyn Express Mart' },
-  { area: 'Old Palasia, AB Road', city: 'Indore', hub: 'Fresh Farm Hub' },
-  { area: 'Saket Nagar, Square Market', city: 'Indore', hub: 'Apna Super Kirana' },
-  { area: 'Rajwada, MG Road', city: 'Indore', hub: 'Rajwada Heritage Mart' },
-  { area: 'Bhawarkua Square, IT Park Road', city: 'Indore', hub: 'Malwa Daily Mart' },
-  { area: 'Silicon City, Rau Bypass', city: 'Indore', hub: 'Tricelyn Express Hub' },
-  { area: 'Super Corridor, TCS Square', city: 'Indore', hub: 'Tricelyn Express Hub' }
-];
-
 const HomePage = () => {
   const navigate = useNavigate();
   const { platformMode, enableFoodDelivery, appSettings } = usePlatform();
-  const { selectedLocation } = useLocation();
+  const { selectedLocation, hubs } = useLocation();
   const { isAuthenticated } = useAuth();
   const { addToCart } = useCart();
 
@@ -131,10 +122,15 @@ const HomePage = () => {
     return () => document.removeEventListener('mousedown', handleClickOutsideArea);
   }, []);
 
-  // Filtered area suggestions
+  // Filtered area suggestions (dynamic from active Service Areas & stores)
   const areaSuggestions = useMemo(() => {
     const q = areaQuery.trim().toLowerCase();
-    const matchedAreas = POPULAR_AREAS.filter(a => 
+    const dynamicAreas = (hubs || []).map(h => ({
+      area: h.name,
+      city: h.city || h.locality || '',
+      hub: h.locality || h.name,
+    }));
+    const matchedAreas = dynamicAreas.filter(a =>
       !q || a.area.toLowerCase().includes(q) || a.city.toLowerCase().includes(q)
     );
     const matchedStores = stores.filter(st => {
@@ -143,7 +139,7 @@ const HomePage = () => {
       return !q || name.includes(q) || addr.includes(q);
     });
     return { areas: matchedAreas.slice(0, 4), stores: matchedStores.slice(0, 3) };
-  }, [areaQuery, stores]);
+  }, [areaQuery, stores, hubs]);
 
   const handleSelectSuggestion = (val) => {
     setAreaQuery(val);
@@ -357,6 +353,18 @@ const HomePage = () => {
     };
 
     loadHomeData();
+
+    const unsubBanners = socketService.onBannersUpdate(() => {
+      groceryService.getBanners()
+        .then((res) => {
+          if (res?.data) setBannersData(res.data);
+        })
+        .catch(() => {});
+    });
+
+    return () => {
+      if (typeof unsubBanners === 'function') unsubBanners();
+    };
   }, [selectedLocation?.id, selectedLocation?.lat, selectedLocation?.lng]);
 
   // Delivery Priority Banner (Matches Master Design Mockup)
@@ -498,7 +506,10 @@ const HomePage = () => {
            {/* ============================================================
             1. HERO PROMOTIONAL AUTO-SCROLLING BANNER SLIDER
            ============================================================ */}
-          <PromoOfferBanners />
+          <PromoOfferBanners
+            bannersData={bannersData}
+            showPromoBanner={appSettings?.showPromoBanner !== false}
+          />
 
           {/* ============================================================
             2. SHOP BY CATEGORY SECTION

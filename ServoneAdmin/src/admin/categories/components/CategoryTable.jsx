@@ -109,6 +109,10 @@ const CategoryTable = () => {
     isFeatured: false,
     userAppVisible: true,
     restaurantAppVisible: true,
+    isRestricted: false,
+    restrictionType: "none",
+    restrictionNote: "",
+    requiresDocumentVerification: false,
   });
 
   const showAlert = (message, severity = "success") => {
@@ -146,6 +150,10 @@ const CategoryTable = () => {
       isFeatured: false,
       userAppVisible: true,
       restaurantAppVisible: true,
+      isRestricted: false,
+      restrictionType: "none",
+      restrictionNote: "",
+      requiresDocumentVerification: false,
     });
     setModalOpen(true);
   };
@@ -168,6 +176,10 @@ const CategoryTable = () => {
       isFeatured: cat.isFeatured === true,
       userAppVisible: cat.userAppVisible !== false,
       restaurantAppVisible: cat.restaurantAppVisible !== false,
+      isRestricted: cat.isRestricted === true,
+      restrictionType: cat.restrictionType || "none",
+      restrictionNote: cat.restrictionNote || "",
+      requiresDocumentVerification: cat.requiresDocumentVerification === true,
     });
     setModalOpen(true);
   };
@@ -671,6 +683,60 @@ const CategoryTable = () => {
                   <Switch checked={formData.isFeatured} onChange={(e) => setFormData({ ...formData, isFeatured: e.target.checked })} />
                   <Typography variant="body2">Featured</Typography>
                 </Box>
+              )}
+            </Box>
+
+            {/* Compliance & Restricted Category Rules */}
+            <Box sx={{ p: 2, borderRadius: 2, bgcolor: "#FEF2F2", border: "1px solid #FECACA", display: "flex", flexDirection: "column", gap: 1.5 }}>
+              <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                <Box>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, color: "#991B1B" }}>
+                    Restricted / Compliance Category
+                  </Typography>
+                  <Typography variant="caption" sx={{ color: "#B91C1C" }}>
+                    Enable for regulated items (18+/21+, prescription-only, or document-verified categories)
+                  </Typography>
+                </Box>
+                <Switch
+                  checked={Boolean(formData.isRestricted)}
+                  onChange={(e) => setFormData({ ...formData, isRestricted: e.target.checked, restrictionType: e.target.checked && formData.restrictionType === "none" ? "regulated" : (!e.target.checked ? "none" : formData.restrictionType) })}
+                  color="error"
+                />
+              </Box>
+              {formData.isRestricted && (
+                <>
+                  <FormControl fullWidth size="small" sx={{ bgcolor: "white" }}>
+                    <InputLabel>Restriction Rule</InputLabel>
+                    <Select
+                      value={formData.restrictionType || "regulated"}
+                      label="Restriction Rule"
+                      onChange={(e) => setFormData({ ...formData, restrictionType: e.target.value })}
+                    >
+                      <MenuItem value="regulated">Regulated Category</MenuItem>
+                      <MenuItem value="age_18_plus">18+ Age Restricted</MenuItem>
+                      <MenuItem value="age_21_plus">21+ Age Restricted</MenuItem>
+                      <MenuItem value="prescription_required">Prescription Required (Rx)</MenuItem>
+                      <MenuItem value="prohibited">Prohibited / Admin Review Only</MenuItem>
+                    </Select>
+                  </FormControl>
+                  <Box sx={{ display: "flex", alignItems: "center" }}>
+                    <Switch
+                      checked={Boolean(formData.requiresDocumentVerification)}
+                      onChange={(e) => setFormData({ ...formData, requiresDocumentVerification: e.target.checked })}
+                      size="small"
+                    />
+                    <Typography variant="caption" sx={{ fontWeight: 600 }}>Require KYC / Prescription Upload</Typography>
+                  </Box>
+                  <TextField
+                    size="small"
+                    label="Compliance Note"
+                    fullWidth
+                    sx={{ bgcolor: "white" }}
+                    value={formData.restrictionNote || ""}
+                    onChange={(e) => setFormData({ ...formData, restrictionNote: e.target.value })}
+                    placeholder="e.g. Valid ID or Doctor prescription required"
+                  />
+                </>
               )}
             </Box>
           </Box>

@@ -232,14 +232,8 @@ class _CustomAppBarState extends State<CustomAppBar> {
     final locationProvider = context.read<LocationProvider>();
     final controller = TextEditingController(text: locationProvider.location);
 
-    const presets = [
-      'Vijay Nagar, Indore',
-      'Palasia, Indore',
-      'Bhawarkuwa, Indore',
-      'Sapna Sangeeta, Indore',
-      'Scheme 54, Indore',
-      'MG Road, Indore',
-    ];
+    locationProvider.fetchActiveAreas();
+    final presets = locationProvider.activeAreas;
 
     showModalBottomSheet(
       context: context,
@@ -314,8 +308,8 @@ class _CustomAppBarState extends State<CustomAppBar> {
                           GoogleMap(
                             initialCameraPosition: CameraPosition(
                               target: LatLng(
-                                locationProvider.lat ?? 22.7196,
-                                locationProvider.lng ?? 75.8577,
+                                locationProvider.lat ?? 28.6139,
+                                locationProvider.lng ?? 77.2090,
                               ),
                               zoom: 16.0,
                             ),
@@ -435,44 +429,46 @@ class _CustomAppBarState extends State<CustomAppBar> {
                             ),
                             const SizedBox(height: 16),
 
-                            const Text(
-                              'Popular areas',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF6B7280),
+                            if (presets.isNotEmpty) ...[
+                              const Text(
+                                'Active service areas',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF6B7280),
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 10),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: presets.map((loc) {
-                                final isSelected = loc == locationProvider.location;
-                                return GestureDetector(
-                                  onTap: () {
-                                    locationProvider.updateLocation(loc);
-                                    Navigator.pop(ctx);
-                                  },
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                    decoration: BoxDecoration(
-                                      color: isSelected ? AppColors.primary : const Color(0xFFF3F4F6),
-                                      borderRadius: BorderRadius.circular(20),
-                                      border: isSelected ? null : Border.all(color: const Color(0xFFE5E7EB)),
-                                    ),
-                                    child: Text(
-                                      loc,
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w500,
-                                        color: isSelected ? Colors.white : const Color(0xFF374151),
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: presets.map((loc) {
+                                  final isSelected = loc == locationProvider.location;
+                                  return GestureDetector(
+                                    onTap: () {
+                                      locationProvider.updateLocation(loc);
+                                      Navigator.pop(ctx);
+                                    },
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                      decoration: BoxDecoration(
+                                        color: isSelected ? AppColors.primary : const Color(0xFFF3F4F6),
+                                        borderRadius: BorderRadius.circular(20),
+                                        border: isSelected ? null : Border.all(color: const Color(0xFFE5E7EB)),
+                                      ),
+                                      child: Text(
+                                        loc,
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w500,
+                                          color: isSelected ? Colors.white : const Color(0xFF374151),
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                );
-                              }).toList(),
-                            ),
+                                  );
+                                }).toList(),
+                              ),
+                            ],
                             const SizedBox(height: 20),
                           ],
                         ),

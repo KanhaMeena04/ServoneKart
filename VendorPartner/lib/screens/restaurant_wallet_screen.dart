@@ -53,72 +53,64 @@ class _RestaurantWalletScreenState extends State<RestaurantWalletScreen> {
         _destinationBank = '$bName (**** ${bAcc.length > 4 ? bAcc.substring(bAcc.length - 4) : bAcc})';
       }
 
-      final ordersUrl = '${ApiConstants.baseUrl}/orders/restaurant/$restId';
+      final overviewUrl = '${ApiConstants.baseUrl}/settlements/restaurant-app/$restId/overview';
       final res = await http.get(
-        Uri.parse(ordersUrl),
+        Uri.parse(overviewUrl),
         headers: {
           'Content-Type': 'application/json',
           if (token.isNotEmpty) 'Authorization': 'Bearer $token',
         },
-      ).timeout(const Duration(seconds: 8));
+      ).timeout(const Duration(seconds: 10));
 
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body);
-        List<dynamic> rawOrders = [];
-        if (data is List) {
-          rawOrders = data;
-        } else if (data['orders'] is List) {
-          rawOrders = data['orders'];
-        }
+        final earningsMap = data['earnings'] is Map ? data['earnings'] as Map : const {};
+        final breakdown = data['orderWiseBreakdown'] is List ? data['orderWiseBreakdown'] as List : [];
+        final withdrawalsList = data['withdrawals'] is List ? data['withdrawals'] as List : [];
 
-        double totalRev = 0.0;
         double totalComm = 0.0;
-        final List<dynamic> generatedTxns = [];
+        final List<dynamic> realTxns = [];
 
-        for (var o in rawOrders) {
-          final status = (o['status'] ?? '').toString().toLowerCase();
-          final payable = double.tryParse((o['payableAmount'] ?? o['totalAmount'] ?? 0).toString()) ?? 0.0;
-          final ordId = o['orderNumber'] ?? o['_id'] ?? 'N/A';
-          final dateStr = o['createdAt'] ?? DateTime.now().toIso8601String();
-
-          if (status == 'delivered' || status == 'picked_up' || status == 'completed') {
-            final restEarning = (o['restaurantCommission'] != null)
-                ? (o['restaurantCommission'] as num).toDouble()
-                : (payable * 0.80);
-            final comm = (o['adminCommission'] != null)
-                ? (o['adminCommission'] as num).toDouble()
-                : (payable * 0.20);
-
-            totalRev += restEarning;
-            totalComm += comm;
-
-            generatedTxns.add({
-              'id': 'TXN_${ordId.toString().length > 6 ? ordId.toString().substring(ordId.toString().length - 6) : ordId}',
-              'type': 'credit',
-              'amount': restEarning,
-              'status': 'completed',
-              'createdAt': dateStr,
-              'description': 'Order #$ordId Payment Received',
-            });
-            generatedTxns.add({
-              'id': 'FEE_${ordId.toString().length > 6 ? ordId.toString().substring(ordId.toString().length - 6) : ordId}',
-              'type': 'commission',
-              'amount': comm,
-              'status': 'completed',
-              'createdAt': dateStr,
-              'description': 'Platform Commission for Order #$ordId',
+        for (final w in withdrawalsList) {
+          if (w is Map) {
+            realTxns.add({
+              'id': w['_id']?.toString() ?? 'WDR',
+              'type': 'debit',
+              'amount': (w['amount'] as num?)?.toDouble() ?? 0.0,
+              'status': (w['status'] ?? 'pending').toString(),
+              'createdAt': (w['createdAt'] ?? DateTime.now().toIso8601String()).toString(),
+              'description': 'Payout Withdrawal (${w['status'] ?? 'pending'})',
             });
           }
         }
 
-        final double avail = totalRev;
+        for (final item in breakdown) {
+          if (item is Map) {
+            final netPayable = (item['netPayable'] as num?)?.toDouble() ?? 0.0;
+            final commAmt = (item['commissionAmount'] as num?)?.toDouble() ?? 0.0;
+            totalComm += commAmt;
+            realTxns.add({
+              'id': item['settlementId']?.toString() ?? 'STL',
+              'type': 'credit',
+              'amount': netPayable,
+              'status': (item['status'] ?? 'CALCULATED').toString().toLowerCase(),
+              'createdAt': (item['createdAt'] ?? DateTime.now().toIso8601String()).toString(),
+              'description': 'Settlement #${item['orderId'] ?? 'N/A'} (Comm: ₹${commAmt.toStringAsFixed(0)})',
+            });
+          }
+        }
+
+        realTxns.sort((a, b) => (b['createdAt'] ?? '').toString().compareTo((a['createdAt'] ?? '').toString()));
+
+        final double totalRev = (earningsMap['total'] as num?)?.toDouble() ?? 0.0;
+        final double availBal = (earningsMap['walletBalance'] as num?)?.toDouble() ?? 0.0;
 
         if (mounted) {
           setState(() {
             _totalEarnings = totalRev;
             _totalCommissionPaid = totalComm;
-            _availableBalance = avail;
-            _transactions = generatedTxns;
+            _availableBalance = availBal;
+            _transactions = realTxns;
             _isLoading = false;
           });
         }

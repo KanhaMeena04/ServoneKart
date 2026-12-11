@@ -412,6 +412,13 @@ exports.getRestaurantAppEarningsAndSettlement = async (req, res) => {
     const ledgers = await SettlementLedger.find({ restaurant: restaurant._id })
       .populate('order', 'orderNumber itemTotal totalAmount status createdAt paymentMethod')
       .sort({ createdAt: -1 });
+    const WithdrawalRequest = require('../models/WithdrawalRequest');
+    const withdrawals = await WithdrawalRequest.find({
+      $or: [{ restaurant: restaurant._id }, { user: restaurant.owner }]
+    })
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .lean();
 
     const now = new Date();
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -485,7 +492,8 @@ exports.getRestaurantAppEarningsAndSettlement = async (req, res) => {
         processing: { amount: parseFloat(processingSettlementAmount.toFixed(2)), count: processingCount },
         paid: { amount: parseFloat(paidSettlementAmount.toFixed(2)), count: paidCount }
       },
-      orderWiseBreakdown
+      orderWiseBreakdown,
+      withdrawals
     });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });

@@ -424,7 +424,7 @@ const Header = () => {
                   <span>Delivery in minutes</span>
                 </div>
                 <div className="text-[10px] text-blue-100 font-medium truncate max-w-[160px] flex items-center gap-0.5 leading-tight">
-                  <span className="truncate">{selectedLocation?.locality || selectedLocation?.name || 'Vijay Nagar, Indore'}</span>
+                  <span className="truncate">{selectedLocation?.locality || selectedLocation?.name || 'Select Location'}</span>
                   <ChevronDown className="w-2.5 h-2.5 flex-shrink-0 text-white/80" />
                 </div>
               </button>
@@ -520,7 +520,7 @@ const Header = () => {
                   <ChevronDown className="w-3 h-3 text-white/80" />
                 </div>
                 <div className="text-xs font-semibold text-blue-100 truncate max-w-[150px] lg:max-w-[200px] leading-tight">
-                  {selectedLocation?.name || selectedLocation?.locality || 'Vijay Nagar, Indore'}
+                  {selectedLocation?.name || selectedLocation?.locality || 'Select Location'}
                 </div>
               </div>
             </button>

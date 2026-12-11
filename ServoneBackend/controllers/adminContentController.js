@@ -11,6 +11,15 @@ const DocumentType = require('../models/DocumentType');
 const Banner = require('../models/Banner');
 const { getFileUrl } = require('../utils/upload');
 const { getPaginationParams, buildSearchQuery } = require('../utils/pagination');
+const socketService = require('../services/socketService');
+
+const notifyBannersUpdated = () => {
+    try {
+        if (socketService && typeof socketService.emitToAll === 'function') {
+            socketService.emitToAll('bannersUpdated', { timestamp: Date.now() });
+        }
+    } catch (_) {}
+};
 exports.addMasterCategory = async (req, res) => {
     try {
         const { name, status } = req.body;
@@ -613,7 +622,7 @@ exports.deleteCancellationReason = async (req, res) => {
 };
 exports.addBanner = async (req, res) => {
     try {
-        const { title, type, targetId, targetModel, position, restaurant, city, isActive, placement, subtitle, badge, buttonText, link, bgGradient } = req.body;
+        const { title, type, targetId, targetModel, position, restaurant, city, isActive, placement, subtitle, badge, buttonText, link, bgGradient, showTextOverlay } = req.body;
         let imageVal = '';
         if (req.file) {
             imageVal = await getFileUrl(req.file);
@@ -654,10 +663,19 @@ exports.addBanner = async (req, res) => {
             }
         }
 
+        const showOverlay = showTextOverlay === true || showTextOverlay === 'true' || showTextOverlay === 1 || showTextOverlay === '1';
+
         const banner = await Banner.create({ 
             title: title || 'Promo Banner', 
             image: finalImageStr, 
             type: type || (restaurant && restaurant !== 'all' ? 'restaurant' : 'static'), 
+            placement: placement || (type === 'offer_card' ? 'offer_card' : 'hero'),
+            subtitle: subtitle || '',
+            badge: badge || '',
+            buttonText: buttonText || 'Shop Now',
+            link: link || '',
+            bgGradient: bgGradient || 'from-[#002b80] via-[#0055ff] to-[#38bdf8]',
+            showTextOverlay: showOverlay,
             targetId: targetIdVal, 
             targetModel: targetModelVal, 
             position: Number(position) || 1,
@@ -666,6 +684,7 @@ exports.addBanner = async (req, res) => {
             cityName: resolvedCityName || undefined,
             isActive: isActive !== undefined ? isAct : true,
         });
+        notifyBannersUpdated();
         res.status(201).json({ message: "Banner created", data: banner });
     } catch (error) {
         console.error("addBanner error:", error);
@@ -746,6 +765,12 @@ exports.updateBanner = async (req, res) => {
         if (updateData.isActive !== undefined) {
             updateData.isActive = updateData.isActive === true || updateData.isActive === 'true' || updateData.isActive === 1 || updateData.isActive === '1';
         }
+        if (updateData.showTextOverlay !== undefined) {
+            updateData.showTextOverlay = updateData.showTextOverlay === true || updateData.showTextOverlay === 'true' || updateData.showTextOverlay === 1 || updateData.showTextOverlay === '1';
+        }
+        if (updateData.position !== undefined) {
+            updateData.position = Number(updateData.position) || 1;
+        }
 
         // Restaurant resolution
         if (updateData.restaurant === 'all' || updateData.restaurant === '') {
@@ -793,6 +818,7 @@ exports.updateBanner = async (req, res) => {
         if (!updatedBanner) {
             return res.status(404).json({ message: "Banner not found" });
         }
+        notifyBannersUpdated();
         res.status(200).json({ message: "Banner updated", data: updatedBanner });
     } catch (error) {
         res.status(500).json({ message: error.message });
@@ -801,6 +827,7 @@ exports.updateBanner = async (req, res) => {
 exports.deleteBanner = async (req, res) => {
     try {
         await Banner.findByIdAndDelete(req.params.id);
+        notifyBannersUpdated();
         res.status(200).json({ message: "Banner deleted" });
     } catch (error) {
         res.status(500).json({ message: error.message });

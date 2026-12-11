@@ -20,6 +20,7 @@ const AdminSettingSchema = new mongoose.Schema(
     enableFoodDelivery: { type: Boolean, default: false },
     enableGroceryDelivery: { type: Boolean, default: true },
     showHeroBanner: { type: Boolean, default: false },
+    showPromoBanner: { type: Boolean, default: true },
     isCodEnabled: { type: Boolean, default: true },
     metaTitle: { type: String, trim: true, default: 'Tricelyn - Instant Grocery & Hyperlocal Delivery' },
     metaDescription: { type: String, trim: true, default: 'Tricelyn | Multi-Vendor Quick Commerce Grocery Delivery' },
@@ -55,6 +56,44 @@ const AdminSettingSchema = new mongoose.Schema(
     contactPhone: { type: String, trim: true, default: '' },
     termsUrl: { type: String, trim: true, default: '' },
     privacyUrl: { type: String, trim: true, default: '' },
+    monthlyGmvTarget: { type: Number, default: 500000 },
+
+    paymentGatewayConfig: {
+      razorpayEnabled: { type: Boolean, default: true },
+      razorpayMode: { type: String, enum: ['test', 'live'], default: 'test' },
+      razorpayKeyId: { type: String, trim: true, default: '' },
+      codEnabled: { type: Boolean, default: true },
+      walletEnabled: { type: Boolean, default: true },
+      upiEnabled: { type: Boolean, default: true },
+    },
+
+    emailConfig: {
+      enabled: { type: Boolean, default: true },
+      smtpHost: { type: String, trim: true, default: '' },
+      smtpPort: { type: Number, default: 587 },
+      senderName: { type: String, trim: true, default: 'Tricelyn' },
+      senderEmail: { type: String, trim: true, default: 'noreply@tricelyn.com' },
+      notifyOnOrderPlaced: { type: Boolean, default: true },
+      notifyOnRefund: { type: Boolean, default: true },
+    },
+
+    taxSettingsConfig: {
+      gstEnabled: { type: Boolean, default: true },
+      defaultGstPercent: { type: Number, default: 5 },
+      packagingGstPercent: { type: Number, default: 5 },
+      deliveryGstPercent: { type: Number, default: 18 },
+      pricesIncludeTax: { type: Boolean, default: true },
+    },
+
+    layoutConfig: {
+      primaryColor: { type: String, trim: true, default: '#0145F2' },
+      accentColor: { type: String, trim: true, default: '#248C70' },
+      showStoreRatings: { type: Boolean, default: true },
+      showDeliveryEta: { type: Boolean, default: true },
+      cardsPerRowDesktop: { type: Number, default: 4 },
+    },
+
+    ncrNoidaDefaultSeeded: { type: Boolean, default: false },
 
     // Delivery Fee Configuration
     deliveryFeeConfig: {

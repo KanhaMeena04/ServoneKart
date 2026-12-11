@@ -22,10 +22,11 @@ class ToggleOnlineStatus extends DriverEvent {
 // Mark driver as reached store
 class MarkReachedStore extends DriverEvent {
   final UserModel? currentUser;
-  const MarkReachedStore({this.currentUser});
+  final String? orderId;
+  const MarkReachedStore({this.currentUser, this.orderId});
 
   @override
-  List<Object?> get props => [currentUser];
+  List<Object?> get props => [currentUser, orderId];
 }
 
 // Update driver location
@@ -60,15 +61,17 @@ class UpdateOrderStatus extends DriverEvent {
   final String orderId;
   final String status;
   final String? otp;
+  final String? proofImage;
 
   const UpdateOrderStatus({
     required this.orderId,
     required this.status,
     this.otp,
+    this.proofImage,
   });
 
   @override
-  List<Object?> get props => [orderId, status, otp];
+  List<Object?> get props => [orderId, status, otp, proofImage];
 }
 
 // Accept assigned order

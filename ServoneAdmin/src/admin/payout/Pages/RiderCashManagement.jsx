@@ -51,7 +51,8 @@ const RiderCashManagement = () => {
     setLoading(true);
     try {
       const token = localStorage.getItem('token');
-      const res = await fetch(`${API_BASE_URL}/payment/rider/frozen-riders`, {
+      const res = await fetch(`${API_BASE_URL}/api/payment/rider/frozen-riders`, {
+        credentials: 'include',
         headers: {
           'Authorization': `Bearer ${token}`,
           'x-auth-token': token || ''
@@ -80,8 +81,9 @@ const RiderCashManagement = () => {
     if (!selectedRider || !depositAmount) return;
     try {
       const token = localStorage.getItem('token');
-      const res = await fetch(`${API_BASE_URL}/payment/rider/deposit`, {
+      const res = await fetch(`${API_BASE_URL}/api/payment/rider/deposit`, {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`,
@@ -115,8 +117,9 @@ const RiderCashManagement = () => {
     if (!selectedRider || !newLimit) return;
     try {
       const token = localStorage.getItem('token');
-      const res = await fetch(`${API_BASE_URL}/payment/rider/cash-limit`, {
+      const res = await fetch(`${API_BASE_URL}/api/payment/rider/cash-limit`, {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`,

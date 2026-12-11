@@ -294,6 +294,12 @@ class Order {
       customerName: cName,
       orderName: oName,
       quantity: oQty > 0 ? oQty : 1,
+      notes: json['specialInstructions']?.toString() ??
+          json['notes']?.toString() ??
+          json['deliveryNotes']?.toString() ??
+          json['cookingInstructions']?.toString() ??
+          json['instructions']?.toString() ??
+          '',
       status: parsedStatus,
       totalAmount: parsedAmount,
       itemTotal: parsedItemTotal,

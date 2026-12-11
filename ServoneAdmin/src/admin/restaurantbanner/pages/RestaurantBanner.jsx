@@ -12,7 +12,9 @@ import { API_BASE_URL } from '../../../utils/utils';
 function RestaurantBanner() {
   const navigate = useNavigate();
   const [showHeroBanner, setShowHeroBanner] = useState(false);
+  const [showPromoBanner, setShowPromoBanner] = useState(true);
   const [toggling, setToggling] = useState(false);
+  const [togglingPromo, setTogglingPromo] = useState(false);
   const [loadingSetting, setLoadingSetting] = useState(true);
 
   useEffect(() => {
@@ -26,6 +28,7 @@ function RestaurantBanner() {
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
       const res = await axios.get(`${API_BASE_URL}/api/settings`, { headers, withCredentials: true });
       setShowHeroBanner(res.data?.showHeroBanner === true);
+      setShowPromoBanner(res.data?.showPromoBanner !== false);
     } catch (err) {
       console.error('Failed to fetch hero banner setting:', err);
     } finally {
@@ -50,6 +53,23 @@ function RestaurantBanner() {
     }
   };
 
+  const handleTogglePromo = async (e) => {
+    const nextVal = e.target.checked;
+    setTogglingPromo(true);
+    try {
+      const token = localStorage.getItem('token') || localStorage.getItem('adminToken');
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      await axios.put(`${API_BASE_URL}/api/admin/settings`, { showPromoBanner: nextVal }, { headers, withCredentials: true });
+      setShowPromoBanner(nextVal);
+      toast.success(nextVal ? 'Homepage Promo Banner Carousel is now VISIBLE on Website' : 'Homepage Promo Banner Carousel is now HIDDEN on Website');
+    } catch (err) {
+      console.error('Failed to update promo banner visibility:', err);
+      toast.error('Failed to update promo banner visibility');
+    } finally {
+      setTogglingPromo(false);
+    }
+  };
+
   return (
     <div className="w-full lg:mt-0 p-4 xs:p-5 space-y-4">
       <PageHeader
@@ -59,6 +79,52 @@ function RestaurantBanner() {
           { label: "Banner List", active: true }
         ]}
       />
+
+      {/* Promo Carousel Banner Master Toggle Card */}
+      <Paper className="p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-xs bg-white">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${showPromoBanner ? 'bg-purple-50 text-purple-600' : 'bg-gray-100 text-gray-500'}`}>
+              <ViewCarousel />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-black text-gray-900">
+                  Homepage Promo Banner Carousel (Website Main Slider)
+                </h3>
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${showPromoBanner ? 'bg-purple-50 text-purple-700 border border-purple-200' : 'bg-gray-100 text-gray-600 border border-gray-200'}`}>
+                  {showPromoBanner ? 'Live: Visible' : 'Live: Hidden'}
+                </span>
+              </div>
+              <p className="text-xs text-gray-500 mt-0.5">
+                Controls the auto-scrolling Promo Banner Carousel above &ldquo;Shop by Category&rdquo; on the website. Add banners with placement &ldquo;Promo Carousel&rdquo; below to update slides dynamically.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 sm:self-center">
+            {loadingSetting ? (
+              <CircularProgress size={20} sx={{ color: '#0145F2' }} />
+            ) : (
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={showPromoBanner}
+                    onChange={handleTogglePromo}
+                    disabled={togglingPromo}
+                    color="primary"
+                  />
+                }
+                label={
+                  <span className="text-xs font-bold text-gray-700">
+                    {showPromoBanner ? 'Promo Banner ON' : 'Promo Banner OFF'}
+                  </span>
+                }
+              />
+            )}
+          </div>
+        </div>
+      </Paper>
 
       {/* Hero Banner Master Toggle Card */}
       <Paper className="p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-xs bg-white">

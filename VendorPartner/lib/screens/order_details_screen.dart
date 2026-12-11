@@ -600,7 +600,13 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                         onPressed: () async {
                           final navigator = Navigator.of(sheetContext);
                           final messenger = ScaffoldMessenger.of(context);
-                          final res = await RestaurantApiService.prepareOrder(_targetOrderId);
+                          final res = await RestaurantApiService.prepareOrder(
+                            _targetOrderId,
+                            prepTime: _selectedPrepTime,
+                            bufferTime: _selectedBufferTime,
+                            bufferReason: _bufferReasonController.text.trim(),
+                            prepNote: _prepNoteController.text.trim(),
+                          );
                           if (!mounted) return;
                           if (navigator.canPop()) navigator.pop();
                           if (res['success'] == true) {
@@ -1742,6 +1748,39 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
           ],
           const SizedBox(height: 10),
           _buildInfoRow('Payment Method', widget.order.paymentMethod),
+          if (widget.order.notes.trim().isNotEmpty) ...[
+            const Divider(height: 20),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFFBEB),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFFDE68A)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Customer Instructions',
+                    style: GoogleFonts.poppins(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF92400E),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    widget.order.notes.trim(),
+                    style: GoogleFonts.poppins(
+                      fontSize: 12,
+                      color: const Color(0xFF78350F),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );

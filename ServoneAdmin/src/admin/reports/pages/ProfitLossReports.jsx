@@ -4,11 +4,11 @@ import ReportTable from '../components/ReportTable';
 import { useReports } from '../../api/reports';
 
 function ProfitLossReports() {
-  const columns = ["User", "Orders", "Amount"];
-  const { reports, loading, error, fetchProfitLossReport } = useReports();
+  const columns = ["Order ID", "Customer", "Store", "Bill Amount", "Admin Profit", "Merchant Share", "Rider Share"];
+  const { reports, summary, loading, error, fetchProfitLossReport } = useReports();
 
   useEffect(() => {
-    fetchProfitLossReport({ page: 1, limit: 20 });
+    fetchProfitLossReport({ page: 1, limit: 50 });
   }, [fetchProfitLossReport]);
 
   const data = reports.map(r => {
@@ -20,23 +20,38 @@ function ProfitLossReports() {
     } else {
       userName = r.user || r.userName || 'N/A';
     }
-
-    const amt = typeof r.billAmount === 'number' ? r.billAmount : (typeof r.amount === 'number' ? r.amount : 0);
+    const restName = typeof r.restaurant === 'object' ? (r.restaurant?.name || 'N/A') : (r.restaurant || 'N/A');
+    const amt = Number(r.billAmount ?? r.amount ?? 0);
+    const adminProfit = Number(r.adminCommission ?? 0);
+    const restShare = Number(r.restaurantCommission ?? 0);
+    const riderShare = Number(r.riderCommission ?? 0);
 
     return {
-      user: userName,
-      orders: r.orderId || r._id || '-',
-      amount: `₹${amt.toFixed(2)}`
+      orderId: r.orderId || r._id || '-',
+      customer: userName,
+      store: restName,
+      amount: `₹${amt.toFixed(2)}`,
+      adminProfit: `₹${adminProfit.toFixed(2)}`,
+      restShare: `₹${restShare.toFixed(2)}`,
+      riderShare: `₹${riderShare.toFixed(2)}`,
     };
   });
 
   return (
     <div className="w-full lg:mt-0 p-4 xs:p-5">
       <PageHeader
-        title="Reports & Analytics"
-        breadcrumbs={[{ label: "Reports & Analytics Overview" }]}
+        title="Profit & Loss Reports"
+        breadcrumbs={[{ label: "Reports" }, { label: "Profit & Loss", active: true }]}
       />
-      <ReportTable title="Reports & Analytics" columns={columns} data={data} loading={loading} error={error} />
+      <ReportTable
+        title="Profit & Loss Report"
+        columns={columns}
+        data={data}
+        loading={loading}
+        error={error}
+        showSummary={Boolean(summary)}
+        summaryData={summary || {}}
+      />
     </div>
   );
 }

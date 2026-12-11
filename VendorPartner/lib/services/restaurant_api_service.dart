@@ -238,11 +238,24 @@ class RestaurantApiService {
     }
   }
 
-  static Future<Map<String, dynamic>> prepareOrder(String orderId) async {
+  static Future<Map<String, dynamic>> prepareOrder(
+    String orderId, {
+    int? prepTime,
+    int? bufferTime,
+    String? bufferReason,
+    String? prepNote,
+  }) async {
     try {
+      final body = <String, dynamic>{};
+      if (prepTime != null) body['prepTime'] = prepTime;
+      if (bufferTime != null) body['bufferTime'] = bufferTime;
+      if (bufferReason != null && bufferReason.isNotEmpty) body['bufferReason'] = bufferReason;
+      if (prepNote != null && prepNote.isNotEmpty) body['prepNote'] = prepNote;
+
       final response = await http.post(
         Uri.parse(ApiConstants.prepareOrder(orderId)),
         headers: _getHeaders(),
+        body: jsonEncode(body),
       ).timeout(const Duration(seconds: 15));
 
       final data = jsonDecode(response.body);

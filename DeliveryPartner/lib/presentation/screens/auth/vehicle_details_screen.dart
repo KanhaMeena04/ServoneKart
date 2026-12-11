@@ -86,7 +86,7 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
                           fit: BoxFit.cover,
                           alignment: Alignment.center,
                           errorBuilder: (context, error, stackTrace) => Container(
-                            color: const Color(0xFFF0FDF4),
+                            color: const Color(0xFFEFF6FF),
                           ),
                         ),
                       ),

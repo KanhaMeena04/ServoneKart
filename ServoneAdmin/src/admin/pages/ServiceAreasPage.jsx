@@ -57,8 +57,8 @@ export default function ServiceAreasPage() {
     baseDeliveryFee: 30,
     minimumOrderValue: 100,
     peakCharge: 0,
-    lat: 22.7533,
-    lng: 75.8937,
+    lat: 28.6139,
+    lng: 77.2090,
   });
 
   const mapRef = useRef(null);
@@ -77,7 +77,7 @@ export default function ServiceAreasPage() {
     fetchAreas();
   }, []);
 
-  const mapCenter = [Number(formData.lat) || 22.7533, Number(formData.lng) || 75.8937];
+  const mapCenter = [Number(formData.lat) || 28.6139, Number(formData.lng) || 77.2090];
 
   // Update Map Center smoothly when lat/lng changes
   useEffect(() => {
@@ -306,8 +306,8 @@ export default function ServiceAreasPage() {
       baseDeliveryFee: 30,
       minimumOrderValue: 100,
       peakCharge: 0,
-      lat: 22.7533,
-      lng: 75.8937,
+      lat: 28.6139,
+      lng: 77.2090,
     });
     setOpenModal(true);
   };
@@ -318,9 +318,9 @@ export default function ServiceAreasPage() {
     setSearchResults([]);
     setShowSearchResults(false);
     setFormData({
-      state: area.state || 'Madhya Pradesh',
-      district: area.district || 'Indore',
-      city: area.city || 'Indore',
+      state: area.state || '',
+      district: area.district || '',
+      city: area.city || '',
       zone: area.zone || '',
       village: area.village || '',
       pincode: area.pincode || '',
@@ -328,8 +328,8 @@ export default function ServiceAreasPage() {
       baseDeliveryFee: area.baseDeliveryFee || 30,
       minimumOrderValue: area.minimumOrderValue || 100,
       peakCharge: area.peakCharge || 0,
-      lat: area.coordinates?.lat || 22.7533,
-      lng: area.coordinates?.lng || 75.8937,
+      lat: area.coordinates?.lat || 28.6139,
+      lng: area.coordinates?.lng || 77.2090,
     });
     setOpenModal(true);
   };
@@ -361,7 +361,7 @@ export default function ServiceAreasPage() {
       <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 3, alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
         <div>
           <Typography variant="h5" sx={{ fontWeight: 800, color: '#111827', display: 'flex', alignItems: 'center', gap: 1 }}>
-            <MapPin className="text-[#248C70]" size={28} />
+            <MapPin className="text-[#0145F2]" size={28} />
             Service Area Radius & Coverage Control
           </Typography>
           <Typography variant="body2" color="text.secondary">

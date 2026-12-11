@@ -157,9 +157,19 @@ class _DocumentsUploadScreenState extends State<DocumentsUploadScreen> {
 
   void _onSubmit() {
     if (_formKey.currentState!.validate()) {
+      if (_panBytes == null || _aadhaarBytes == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Please upload both PAN Card and Aadhaar Card photos to continue.'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
       final licenseBase64 = _licenseBytes != null ? base64Encode(_licenseBytes!) : null;
-      final panBase64 = _panBytes != null ? base64Encode(_panBytes!) : null;
-      final aadhaarBase64 = _aadhaarBytes != null ? base64Encode(_aadhaarBytes!) : null;
+      final panBase64 = base64Encode(_panBytes!);
+      final aadhaarBase64 = base64Encode(_aadhaarBytes!);
 
       Navigator.of(context).push(
         MaterialPageRoute(

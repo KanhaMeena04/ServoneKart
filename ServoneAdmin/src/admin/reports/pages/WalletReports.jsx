@@ -1,10 +1,12 @@
 import React, { useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import PageHeader from '../../components/PageHeader';
 import ReportTable from '../components/ReportTable';
 import { useReports } from '../../api/reports';
 
 function WalletReports() {
-  const columns = ["User", "Wallet Amount", "Action"];
+  const navigate = useNavigate();
+  const columns = ["User", "Phone", "Wallet Amount", "Action"];
   const { reports, loading, error, fetchWalletReport } = useReports();
 
   useEffect(() => {
@@ -12,9 +14,18 @@ function WalletReports() {
   }, [fetchWalletReport]);
 
   const data = reports.map(r => ({
-    user: r.name,
-    amount: `₹${r.walletAmount?.toFixed(2) || '0.00'}`,
-    action: '👁️'
+    user: r.name || 'Customer',
+    phone: r.phone || r.mobile || '-',
+    amount: `₹${Number(r.walletAmount || 0).toFixed(2)}`,
+    action: (
+      <button
+        type="button"
+        onClick={() => navigate(`/user-profile/${r._id}`)}
+        className="px-2.5 py-1 text-xs font-semibold text-blue-600 bg-blue-50 rounded hover:bg-blue-100 cursor-pointer"
+      >
+        View Profile
+      </button>
+    )
   }));
 
   return (

@@ -2813,20 +2813,21 @@ class _AddOrEditMenuItemFormState extends State<AddOrEditMenuItemForm> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Grocery SKU, Weight, Unit & Stock Inventory Controls
-                  if (isGrocery) ...[
-                    Text('SKU / Barcode', style: GoogleFonts.poppins(fontWeight: FontWeight.bold, fontSize: 13)),
-                    const SizedBox(height: 6),
-                    TextFormField(
-                      controller: _skuController,
-                      decoration: InputDecoration(
-                        hintText: 'e.g. TRC-ATTA-5KG (Optional)',
-                        hintStyle: GoogleFonts.poppins(fontSize: 13, color: Colors.grey[400]),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey[300]!)),
-                      ),
+                  Text('SKU / Barcode', style: GoogleFonts.poppins(fontWeight: FontWeight.bold, fontSize: 13)),
+                  const SizedBox(height: 6),
+                  TextFormField(
+                    controller: _skuController,
+                    decoration: InputDecoration(
+                      hintText: 'e.g. TRC-ITEM-001 (Optional)',
+                      hintStyle: GoogleFonts.poppins(fontSize: 13, color: Colors.grey[400]),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey[300]!)),
                     ),
-                    const SizedBox(height: 14),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Grocery Weight, Unit & Stock Inventory Controls
+                  if (isGrocery) ...[
                     Row(
                       children: [
                         Expanded(

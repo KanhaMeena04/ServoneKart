@@ -88,23 +88,3 @@ export const footerCategories = [
   'Homegrown Brands',
   'Paan Corner',
 ];
-
-export const footerCities = [
-  'Agra', 'Ahmedabad', 'Ambala', 'Amritsar',
-  'Bareilly', 'Belgavi', 'Bengaluru', 'Bhiwadi',
-  'Chandigarh', 'Chatrapati Sambhaji Nagar',
-  'Chennai', 'Coimbatore', 'Davanagere',
-  'Dehradun', 'Delhi', 'Faridabad', 'Ghaziabad',
-  'Gorakhpur', 'Guntur', 'Gurugram', 'Hapur',
-  'Haridwar', 'Hisar', 'Hosur', 'Hubballi',
-  'Hyderabad', 'Indore', 'Jaipur', 'Jalandhar',
-  'Kanpur', 'Karimnagar', 'Karnal', 'Kochi',
-  'Kolkata', 'Kota', 'Kurukshetra', 'Lucknow',
-  'Ludhiana', 'Madurai', 'Meerut', 'Mehsana',
-  'Mumbai', 'Mysuru', 'Nagpur', 'Nashik',
-  'Noida', 'Palakkad', 'Panchkula', 'Panipat',
-  'Patiala', 'Prayagraj', 'Puducherry', 'Pune',
-  'Rajkot', 'Rewari', 'Saharanpur', 'SAS Nagar',
-  'Sonipat', 'Surat', 'Tumkuru', 'Udaipur',
-  'Vadodara',
-];

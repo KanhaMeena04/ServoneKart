@@ -186,6 +186,13 @@ const MainGrid = () => {
     ordersDelivered: Number(rawDashboard.ordersDelivered ?? 0),
     ordersCancelled: Number(rawDashboard.ordersCancelled ?? 0),
     ordersFailed: Number(rawDashboard.ordersFailed ?? 0),
+    monthlyTarget: Number(rawDashboard.monthlyTarget ?? 500000),
+    activeRestaurantsCount: Number(rawDashboard.activeRestaurants ?? 0),
+    slaMetrics: rawDashboard.slaMetrics || { avgDeliveryMins: 0, completionRate: 100, slaAdherence: 100 },
+    topHubs: Array.isArray(rawDashboard.topHubs) ? rawDashboard.topHubs : [],
+    dailySeries: Array.isArray(rawDashboard.dailySeries) ? rawDashboard.dailySeries : [],
+    weeklySeries: Array.isArray(rawDashboard.weeklySeries) ? rawDashboard.weeklySeries : [],
+    yearlySeries: Array.isArray(rawDashboard.yearlySeries) ? rawDashboard.yearlySeries : [],
     salesSeries: Array.isArray(apiSalesSeries) ? apiSalesSeries : [],
     recentOrders: Array.isArray(rawDashboard.recentOrders) ? rawDashboard.recentOrders.map((o: any) => ({
       id: safeName(o.orderNumber) || `#ORD-${String(o.id || o._id || '').slice(-4).toUpperCase()}`,
@@ -212,30 +219,28 @@ const MainGrid = () => {
 
   const timeframeData: Record<string, { labels: string[]; orders: number[]; badge: string; subtitle: string }> = {
     Daily: {
-      labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
-      orders: [42, 58, 65, 54, 82, 118, 135],
-      badge: '+18.5% Weekend Spike',
-      subtitle: 'Daily quick-commerce order frequency & dispatch volume for current week'
+      labels: dashboard.dailySeries.length > 0 ? dashboard.dailySeries.map((d: any) => d.label) : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+      orders: dashboard.dailySeries.length > 0 ? dashboard.dailySeries.map((d: any) => Number(d.orders || 0)) : [0, 0, 0, 0, 0, 0, 0],
+      badge: `${dashboard.dailySeries.reduce((s: number, d: any) => s + Number(d.orders || 0), 0)} Orders (7d)`,
+      subtitle: 'Live daily order volume across the last 7 days'
     },
     Weekly: {
-      labels: ['Week 1', 'Week 2', 'Week 3', 'Week 4', 'Week 5', 'Week 6', 'Week 7', 'Week 8'],
-      orders: [280, 340, 315, 420, 390, 480, 520, 595],
-      badge: '+14.2% Weekly Velocity',
-      subtitle: '8-Week rolling order progression & fulfillment trend in minutes'
+      labels: dashboard.weeklySeries.length > 0 ? dashboard.weeklySeries.map((w: any) => w.label) : ['Wk 1', 'Wk 2', 'Wk 3', 'Wk 4', 'Wk 5', 'Wk 6', 'Wk 7', 'Wk 8'],
+      orders: dashboard.weeklySeries.length > 0 ? dashboard.weeklySeries.map((w: any) => Number(w.orders || 0)) : [0, 0, 0, 0, 0, 0, 0, 0],
+      badge: `${dashboard.weeklySeries.reduce((s: number, w: any) => s + Number(w.orders || 0), 0)} Orders (8w)`,
+      subtitle: '8-Week rolling order progression from live database'
     },
     Monthly: {
-      labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
-      orders: (apiSalesSeries && apiSalesSeries.length > 0 && apiSalesSeries.some(s => Number(s.orders) > 0))
-        ? apiSalesSeries.map(s => s.orders)
-        : [15, 28, 42, 35, 60, 74, 86, 95, 112, 128, 145, 172],
-      badge: '+28.4% Annual Growth',
-      subtitle: 'Monthly grocery volume & dark store distribution trends across Indore'
+      labels: dashboard.salesSeries.length > 0 ? dashboard.salesSeries.map((s: any) => s.month) : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+      orders: dashboard.salesSeries.length > 0 ? dashboard.salesSeries.map((s: any) => Number(s.orders || 0)) : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      badge: `${dashboard.salesSeries.reduce((s: number, m: any) => s + Number(m.orders || 0), 0)} Orders (12m)`,
+      subtitle: 'Monthly order volume trends from live database'
     },
     Yearly: {
-      labels: ['2022', '2023', '2024', '2025', '2026 (YTD)'],
-      orders: [2850, 4920, 7840, 11950, 15420],
-      badge: 'Multi-Year Growth: +441%',
-      subtitle: 'Indore enterprise scaling, dark store expansion & customer adoption'
+      labels: dashboard.yearlySeries.length > 0 ? dashboard.yearlySeries.map((y: any) => y.label) : [String(new Date().getFullYear())],
+      orders: dashboard.yearlySeries.length > 0 ? dashboard.yearlySeries.map((y: any) => Number(y.orders || 0)) : [0],
+      badge: `${dashboard.yearlySeries.reduce((s: number, y: any) => s + Number(y.orders || 0), 0)} Orders (5y)`,
+      subtitle: 'Multi-year order scaling from live database'
     }
   };
 
@@ -276,14 +281,14 @@ const MainGrid = () => {
       badgeBg: 'bg-blue-100/70 text-blue-800'
     },
     { 
-      label: 'Indore Customers', 
+      label: 'Registered Customers', 
       value: dashboard.totalUsers, 
       icon: People, 
       accentColor: '#0284c7',
       bg: 'bg-sky-50', 
       border: 'border-sky-200/60', 
       iconColor: 'text-sky-600', 
-      trend: '+14.8% Active Users',
+      trend: 'Active Customer Accounts',
       badgeBg: 'bg-sky-100/70 text-sky-800'
     },
     { 
@@ -294,7 +299,7 @@ const MainGrid = () => {
       bg: 'bg-indigo-50', 
       border: 'border-indigo-200/60', 
       iconColor: 'text-indigo-600', 
-      trend: 'Indore Fleet Active',
+      trend: 'Live Active Riders',
       badgeBg: 'bg-indigo-100/70 text-indigo-800'
     },
     { 
@@ -347,9 +352,9 @@ const MainGrid = () => {
     labels: ['Delivered', 'Cancelled', 'Failed'],
     datasets: [{
       data: [
-        dashboard.ordersDelivered || 24, 
-        dashboard.ordersCancelled || 1, 
-        dashboard.ordersFailed || 0
+        dashboard.ordersDelivered,
+        dashboard.ordersCancelled,
+        dashboard.ordersFailed
       ],
       backgroundColor: ['#0145F2', '#ef4444', '#00b4d8'],
       borderWidth: 3,
@@ -415,7 +420,7 @@ const MainGrid = () => {
                   </span>
                 </div>
                 <p className="text-xs sm:text-sm text-slate-500 mt-0.5 font-medium">
-                  Real-time dark store fulfillment, live rider routing &amp; inventory telemetry across Indore
+                  Real-time dark store fulfillment, live rider routing &amp; inventory telemetry across active service areas
                 </p>
               </div>
             </div>
@@ -458,12 +463,12 @@ const MainGrid = () => {
             <div className="flex items-center gap-4 flex-wrap">
               <span className="flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
-                <span>Active Hubs: <strong className="text-slate-800">Vijay Nagar, Palasia, Rajwada, Bhanwarkuan, Super Corridor</strong></span>
+                <span>Active Hubs: <strong className="text-slate-800">{dashboard.topHubs.length > 0 ? dashboard.topHubs.map((h: any) => h.name).join(', ') : 'No active hub orders yet'}</strong></span>
               </span>
               <span className="hidden sm:inline text-slate-300">•</span>
               <span className="flex items-center gap-1.5">
                 <Speed fontSize="inherit" className="text-emerald-500" />
-                <span>Avg Fulfillment: <strong className="text-emerald-700 font-bold">12.4 Mins</strong></span>
+                <span>Avg Fulfillment: <strong className="text-emerald-700 font-bold">{dashboard.slaMetrics?.avgDeliveryMins ? `${dashboard.slaMetrics.avgDeliveryMins} Mins` : 'N/A'}</strong></span>
               </span>
             </div>
             <div className="flex items-center gap-1.5 flex-wrap">
@@ -576,11 +581,11 @@ const MainGrid = () => {
                 Operational Health &amp; Quick-Commerce SLA Metrics
               </h3>
               <p className="text-xs text-slate-500 font-medium mt-0.5">
-                Real-time Indore hyperlocal fulfillment pipeline, partner dark stores &amp; delivery speed
+                Real-time hyperlocal fulfillment pipeline, partner dark stores &amp; delivery speed
               </p>
             </div>
             <span className="px-3 py-1 rounded-full text-xs font-black bg-blue-50 text-[#0145F2] border border-blue-200 self-start sm:self-auto">
-              ⚡ 99.4% Platform Uptime
+              ⚡ {dashboard.slaMetrics?.completionRate ?? 100}% Order Completion
             </span>
           </div>
 
@@ -588,8 +593,8 @@ const MainGrid = () => {
             
             {/* 1. Order Fulfillment Rate */}
             {(() => {
-              const totalOrders = (dashboard.ordersDelivered + dashboard.ordersCancelled + dashboard.ordersFailed) || 1;
-              const rate = Math.min(100, Math.round((dashboard.ordersDelivered / totalOrders) * 100)) || 96;
+              const totalOrders = dashboard.ordersDelivered + dashboard.ordersCancelled + dashboard.ordersFailed;
+              const rate = totalOrders > 0 ? Math.min(100, Math.round((dashboard.ordersDelivered / totalOrders) * 100)) : 0;
               return (
                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/70 flex flex-col justify-between">
                   <div>
@@ -613,28 +618,36 @@ const MainGrid = () => {
             })()}
 
             {/* 2. On-Time Minutes SLA Adherence */}
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/70 flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between text-xs font-bold text-slate-700 mb-2">
-                  <span>Minutes SLA Adherence</span>
-                  <span className="text-emerald-600 font-black">98.4%</span>
+            {(() => {
+              const slaPct = Number(dashboard.slaMetrics?.slaAdherence ?? 0);
+              const avgMins = Number(dashboard.slaMetrics?.avgDeliveryMins ?? 0);
+              return (
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/70 flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center justify-between text-xs font-bold text-slate-700 mb-2">
+                      <span>On-Time SLA (&le;30 Mins)</span>
+                      <span className="text-emerald-600 font-black">{slaPct}%</span>
+                    </div>
+                    <div className="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
+                      <div 
+                        className="bg-gradient-to-r from-emerald-400 to-emerald-600 h-2.5 rounded-full transition-all duration-500" 
+                        style={{ width: `${Math.min(100, slaPct)}%` }}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-slate-500 mt-3.5 pt-2.5 border-t border-slate-200">
+                    <span>Avg Transit: <strong className="text-emerald-700 font-bold">{avgMins > 0 ? `${avgMins} Mins` : 'N/A'}</strong></span>
+                    <span>Sampled: <strong className="text-slate-800 font-bold">{dashboard.slaMetrics?.totalSampledDeliveries ?? 0}</strong></span>
+                  </div>
                 </div>
-                <div className="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
-                  <div 
-                    className="bg-gradient-to-r from-emerald-400 to-emerald-600 h-2.5 rounded-full transition-all duration-500" 
-                    style={{ width: '98.4%' }}
-                  />
-                </div>
-              </div>
-              <div className="flex items-center justify-between text-[11px] text-slate-500 mt-3.5 pt-2.5 border-t border-slate-200">
-                <span>Avg Transit: <strong className="text-emerald-700 font-bold">12.4 Mins</strong></span>
-                <span>Speed: <strong className="text-slate-800 font-bold">Superfast</strong></span>
-              </div>
-            </div>
+              );
+            })()}
 
             {/* 3. Partner Dark Stores Active Ratio */}
             {(() => {
-              const activeRatio = dashboard.totalRestaurants > 0 ? 96 : 92;
+              const activeRatio = dashboard.totalRestaurants > 0
+                ? Math.min(100, Math.round((dashboard.activeRestaurantsCount / dashboard.totalRestaurants) * 100))
+                : 0;
               return (
                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/70 flex flex-col justify-between">
                   <div>
@@ -650,8 +663,8 @@ const MainGrid = () => {
                     </div>
                   </div>
                   <div className="flex items-center justify-between text-[11px] text-slate-500 mt-3.5 pt-2.5 border-t border-slate-200">
-                    <span>Dark Stores & Marts: <strong className="text-slate-800 font-bold">{dashboard.totalRestaurants} Active</strong></span>
-                    <span>Status: <strong className="text-emerald-600 font-bold">Live Ready</strong></span>
+                    <span>Stores Active: <strong className="text-slate-800 font-bold">{dashboard.activeRestaurantsCount} / {dashboard.totalRestaurants}</strong></span>
+                    <span>Status: <strong className="text-emerald-600 font-bold">Live DB</strong></span>
                   </div>
                 </div>
               );
@@ -659,9 +672,9 @@ const MainGrid = () => {
 
             {/* 4. Monthly Target GMV Milestone */}
             {(() => {
-              const monthlyTarget = 500000;
-              const currentGMV = dashboard.totalEarnings || 382400;
-              const gmvProgress = Math.min(100, Math.round((currentGMV / monthlyTarget) * 100)) || 76;
+              const monthlyTarget = dashboard.monthlyTarget || 500000;
+              const currentGMV = dashboard.totalEarnings;
+              const gmvProgress = monthlyTarget > 0 ? Math.min(100, Math.round((currentGMV / monthlyTarget) * 100)) : 0;
               return (
                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/70 flex flex-col justify-between">
                   <div>
@@ -677,8 +690,8 @@ const MainGrid = () => {
                     </div>
                   </div>
                   <div className="flex items-center justify-between text-[11px] text-slate-500 mt-3.5 pt-2.5 border-t border-slate-200">
-                    <span>Target: <strong className="text-slate-800 font-bold">₹5,00,000</strong></span>
-                    <span>Pacing: <strong className="text-[#0145F2] font-bold">On Track</strong></span>
+                    <span>Target: <strong className="text-slate-800 font-bold">₹{monthlyTarget.toLocaleString('en-IN')}</strong></span>
+                    <span>GMV: <strong className="text-[#0145F2] font-bold">₹{currentGMV.toLocaleString('en-IN')}</strong></span>
                   </div>
                 </div>
               );

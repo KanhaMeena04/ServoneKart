@@ -377,17 +377,53 @@ exports.getProfitLossReport = async (req, res) => {
 exports.exportReport = async (req, res) => {
     try {
         const { reportType } = req.params;
-        let data;
-        switch(reportType) {
-            case 'restaurants':
-                break;
-            case 'riders':
-                break;
-            case 'orders':
-                break;
-            default:
-                return res.status(400).json({ message: 'Invalid report type' });
+        const csvEscape = (val) => {
+            const s = val === null || val === undefined ? '' : String(val);
+            return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+        };
+        const toCsv = (headers, rows) => [
+            headers.map(csvEscape).join(','),
+            ...rows.map((r) => r.map(csvEscape).join(','))
+        ].join('\n');
+
+        let data = '';
+        if (reportType === 'restaurants') {
+            const restaurants = await Restaurant.find({ isActive: true }).select('name email contactNumber city area totalOrders').lean();
+            const rows = await Promise.all(restaurants.map(async (r) => {
+                const orders = await Order.find({ restaurant: r._id }).select('status restaurantCommission').lean();
+                const delivered = orders.filter((o) => o.status === 'delivered').length;
+                const earnings = orders.reduce((s, o) => s + (o.restaurantCommission || 0), 0);
+                const rName = typeof r.name === 'object' ? (r.name.en || Object.values(r.name)[0] || '') : (r.name || '');
+                return [rName, r.email || '', r.contactNumber || '', r.city || '', orders.length, delivered, earnings.toFixed(2)];
+            }));
+            data = toCsv(['Merchant', 'Email', 'Phone', 'City', 'Total Orders', 'Delivered Orders', 'Total Earnings'], rows);
+        } else if (reportType === 'riders') {
+            const riders = await Rider.find({}).populate('user', 'name email mobile').select('user workCity workZone').lean();
+            const rows = await Promise.all(riders.map(async (r) => {
+                const orders = await Order.find({ rider: r._id }).select('status riderEarning riderCommission tip').lean();
+                const delivered = orders.filter((o) => o.status === 'delivered').length;
+                const earnings = orders.reduce((s, o) => s + (typeof o.riderEarning === 'number' ? o.riderEarning : (o.riderCommission || 0) + (o.tip || 0)), 0);
+                return [r.user?.name || 'N/A', r.user?.email || '', r.user?.mobile || '', r.workCity || '', orders.length, delivered, earnings.toFixed(2)];
+            }));
+            data = toCsv(['Rider', 'Email', 'Phone', 'City', 'Total Orders', 'Delivered Orders', 'Total Earnings'], rows);
+        } else if (reportType === 'orders') {
+            const orders = await Order.find({}).populate('customer', 'name mobile').populate('restaurant', 'name').sort({ createdAt: -1 }).limit(1000).lean();
+            const rows = orders.map((o) => {
+                const restName = typeof o.restaurant?.name === 'object' ? (o.restaurant.name.en || '') : (o.restaurant?.name || o.restaurantName || '');
+                return [o.orderNumber || o._id.toString().slice(-8).toUpperCase(), new Date(o.createdAt).toISOString(), o.customer?.name || o.customerName || '', restName, o.status, o.paymentMethod || '', (o.totalAmount || 0).toFixed(2), (o.adminCommission || 0).toFixed(2)];
+            });
+            data = toCsv(['Order ID', 'Date', 'Customer', 'Store', 'Status', 'Payment', 'Total Amount', 'Admin Commission'], rows);
+        } else if (reportType === 'profit-loss') {
+            const orders = await Order.find({ status: 'delivered' }).populate('customer', 'name').populate('restaurant', 'name').sort({ createdAt: -1 }).limit(1000).lean();
+            const rows = orders.map((o) => {
+                const restName = typeof o.restaurant?.name === 'object' ? (o.restaurant.name.en || '') : (o.restaurant?.name || '');
+                return [o.orderNumber || o._id.toString().slice(-8).toUpperCase(), o.customer?.name || '', restName, (o.totalAmount || 0).toFixed(2), (o.adminCommission || 0).toFixed(2), (o.restaurantCommission || 0).toFixed(2), getRiderEarning(o).toFixed(2)];
+            });
+            data = toCsv(['Order ID', 'Customer', 'Store', 'Bill Amount', 'Admin Profit', 'Merchant Share', 'Rider Share'], rows);
+        } else {
+            return res.status(400).json({ message: 'Invalid report type' });
         }
+
         res.header('Content-Type', 'text/csv');
         res.header('Content-Disposition', `attachment; filename="${reportType}-report-${Date.now()}.csv"`);
         res.send(data);
