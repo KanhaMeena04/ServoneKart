@@ -5,7 +5,7 @@ class ApiConstants {
   // Pass --dart-define-from-file=.env or --dart-define=BACKEND_URL=https://...
   // Pass --dart-define=USE_LOCAL=true or --dart-define=LOCAL_IP=192.168.x.x for local backend
   static const String _defaultProductionBackendUrl =
-      'https://servonekart.onrender.com/api/v1';
+      'https://servonekart-7pis.onrender.com/api/v1';
   static const String _customBackendUrl =
       String.fromEnvironment('BACKEND_URL', defaultValue: _defaultProductionBackendUrl);
   static const String _customLocalIp =
