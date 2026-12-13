@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
-  const proxyTarget = env.VITE_API_PROXY_TARGET || 'https://servonekart.onrender.com';
+  const proxyTarget = env.VITE_API_PROXY_TARGET || 'https://servonekart-7pis.onrender.com';
 
   return {
     plugins: [react()],

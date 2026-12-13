@@ -3,7 +3,7 @@ const rawUrl =
   process.env.REACT_APP_API_URL ||
   process.env.VITE_API_URL ||
   (process.env.NODE_ENV === "production"
-    ? "https://servonekart.onrender.com"
+    ? "https://servonekart-7pis.onrender.com"
     : "http://localhost:5000");
 
 const API_BASE_URL = rawUrl.replace(/\/api(\/v1)?\/?$/, "").replace(/\/+$/, "");

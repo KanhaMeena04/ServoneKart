@@ -47,7 +47,7 @@ const allowedOrigins = [
   process.env.RENDER_EXTERNAL_URL,
   'https://tricelynwebsite.vercel.app',
   'https://tricelynadmin.vercel.app',
-  'https://servonekart.onrender.com',
+  'https://servonekart-7pis.onrender.com',
   'http://localhost:3000',
   'http://localhost:5173',
   'http://localhost:5000',

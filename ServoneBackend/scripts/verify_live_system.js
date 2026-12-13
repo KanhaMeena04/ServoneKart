@@ -25,7 +25,7 @@ function request(url, options = {}) {
 }
 
 async function run() {
-  const BASE_URL = 'https://servonekart.onrender.com';
+  const BASE_URL = 'https://servonekart-7pis.onrender.com';
   console.log('=== VERIFYING TRICELYN LIVE SYSTEM ===\n');
 
   // 1. Health

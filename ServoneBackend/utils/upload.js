@@ -134,7 +134,7 @@ const getFileUrl = async (file) => {
       process.env.BACKEND_URL ||
       process.env.RENDER_EXTERNAL_URL ||
       (process.env.NODE_ENV === 'production'
-        ? 'https://servonekart.onrender.com'
+        ? 'https://servonekart-7pis.onrender.com'
         : `http://localhost:${process.env.PORT || 5000}`);
     return `${baseOrigin}/uploads/${file.filename}`;
   }
@@ -143,7 +143,7 @@ const getFileUrl = async (file) => {
       process.env.BACKEND_URL ||
       process.env.RENDER_EXTERNAL_URL ||
       (process.env.NODE_ENV === 'production'
-        ? 'https://servonekart.onrender.com'
+        ? 'https://servonekart-7pis.onrender.com'
         : `http://localhost:${process.env.PORT || 5000}`);
     const filename = path.basename(file.path);
     return `${baseOrigin}/uploads/${filename}`;
