@@ -604,7 +604,7 @@ const Header = () => {
                   className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white hover:bg-white/10 rounded-full transition border border-white/30"
                 >
                   <User className="w-4 h-4" />
-                  <span className="hidden sm:inline">Login / Signup</span>
+                  <span className="hidden sm:inline">Login</span>
                 </button>
               )}
 
